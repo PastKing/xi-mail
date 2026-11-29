@@ -42,12 +42,13 @@ const sendflareService = {
 			body: form.html || form.text || ' ',
 			replyTo: [form.from],
 		};
-		if (form.inReplyTo) body.header = { 'In-Reply-To': form.inReplyTo, References: form.inReplyTo };
+		// SendFlare documents only List-Unsubscribe headers for its `header` field.
+		// Passing RFC threading headers here is rejected as bad request parameters.
 		if (form.attachments?.length)
 			body.attachments = form.attachments.map((item) => ({
 				filename: item.filename,
 				content: item.content,
-				contentType: item.type || item.contentType,
+				contentType: item.mimeType || item.contentType || (typeof item.type === 'string' ? item.type : undefined),
 				...(item.contentId ? { contentId: item.contentId, disposition: 'inline' } : { disposition: 'attachment' }),
 			}));
 		let response, result;
