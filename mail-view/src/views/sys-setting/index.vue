@@ -95,7 +95,7 @@ const sections = computed(() => {
 
 const groupSpecs = [
   {id:'site',label:'settingsGroupSite',description:'settingsGroupSiteDesc',items:[['website','websiteSetting','settingsWebsiteDesc'],['appearance','appearance','settingsAppearanceDesc'],['language','languageSettings','languageSettingsDesc'],['integration','settingsNoticeTitle','settingsNoticeDesc','noticePopup'],['oauth','oauthIntegration','settingsOAuthDesc']]},
-  {id:'mail',label:'settingsGroupMail',description:'settingsGroupMailDesc',items:[['registration','settingsAddressTitle','settingsAddressDesc'],['domain','domainManagement','settingsDomainDesc'],['registration','sendProvider','settingsSendingDesc','sendProvider'],['integration','resendWebhookTitle','settingsWebhookDesc','resendWebhookTitle'],['integration','forwardingRules','settingsForwardDesc','forwardingRules']]},
+  {id:'mail',label:'settingsGroupMail',description:'settingsGroupMailDesc',items:[['registration','settingsAddressTitle','settingsAddressDesc'],['domain','domainManagement','settingsDomainDesc'],['registration','sendProvider','settingsSendingDesc','sendProvider'],['integration','forwardingRules','settingsForwardDesc','forwardingRules']]},
   {id:'security',label:'settingsGroupSecurity',description:'settingsGroupSecurityDesc',items:[['security','settingsFilterTitle','settingsFilterDesc','senderDomainBlacklist'],['security','settingsAccessTitle','settingsAccessDesc','autoBan'],['security','settingsRetentionTitle','settingsRetentionDesc','autoCleanEmail'],['integration','turnstileSetting','settingsVerifyDesc','signUpVerification']]},
   {id:'service',label:'settingsGroupService',description:'settingsGroupServiceDesc',items:[['integration','settingsStorageTitle','settingsStorageDesc','s3Configuration'],['sub-workers','subWorkerManage','settingsWorkersDesc'],['servers','serverManage','settingsServersDesc'],['about','about','settingsAboutDesc']]},
 ]
@@ -107,6 +107,7 @@ const activeItem = computed(() => {
   if (isOverview.value) return null
   const items = groups.value.flatMap(group=>group.items).filter(item=>item.routeName === route.name)
   let anchor = route.query.find
+  if (route.name === 'sys-setting-registration' && ['receiveEmail','sendEmail','autoRefresh','noRecipientTitle','resendWebhookTitle'].includes(anchor)) anchor = 'sendProvider'
   if (route.name === 'sys-setting-security') {
     if (['senderDomainBlacklist','emailKeywordBlacklist'].includes(anchor)) anchor = 'senderDomainBlacklist'
     else if (['autoBan','banMessage','globalToken'].includes(anchor)) anchor = 'autoBan'
@@ -140,7 +141,7 @@ function collapseAll() {
 }
 function componentProps(item) {
   if (item.id === 'security') return {settingsArea:({senderDomainBlacklist:'filter',autoBan:'accounts',autoCleanEmail:'retention'})[item.find] || ''}
-  if (item.id === 'integration') return {settingsArea:({forwardingRules:'forward',signUpVerification:'verify',noticePopup:'notice',s3Configuration:'storage',resendWebhookTitle:'webhook'})[item.find] || ''}
+  if (item.id === 'integration') return {settingsArea:({forwardingRules:'forward',signUpVerification:'verify',noticePopup:'notice',s3Configuration:'storage'})[item.find] || ''}
   if (item.id === 'registration') return {settingsArea:item.find === 'sendProvider' ? 'delivery' : 'address'}
   return {}
 }

@@ -111,7 +111,14 @@ const routers = {
             path: section,
             name: `sys-setting-${section}`,
             component: sysSettingSectionModules[`../views/sys-setting/sections/${section}.vue`],
-            beforeEnter: section === 'website' ? to => ['addAccount','multipleEmail'].includes(to.query.find) ? {name:'sys-setting-registration',query:to.query,replace:true} : true : undefined,
+            beforeEnter: to => {
+                const movedFromWebsite = section === 'website' && ['addAccount','multipleEmail'].includes(to.query.find);
+                const movedFromIntegration = section === 'integration' && to.query.find === 'resendWebhookTitle';
+                if (movedFromWebsite || movedFromIntegration) {
+                    return {name:'sys-setting-registration',query:to.query,hash:to.hash,replace:true};
+                }
+                return true;
+            },
             meta: {
                 title: 'SystemSettings',
                 name: 'sys-setting',

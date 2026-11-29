@@ -1,19 +1,5 @@
 <template>
   <div class="sys-setting-section">
-    <div v-if="inArea('webhook')" class="settings-card">
-      <div class="card-title">{{ $t('resendWebhookTitle') }}</div>
-      <div class="card-content">
-        <p class="ai-code-desc">{{ $t('resendWebhookDescription') }}</p>
-        <div class="webhook-endpoint"><span>{{ $t('oauthCallbackUrl') }}</span><code>{{ webhookUrl }}</code></div>
-        <label class="webhook-secret-field"><span>Signing Secret</span>
-          <el-input v-model="webhookSecret" type="password" show-password autocomplete="new-password" :placeholder="setting.hasResendWebhookSecret ? $t('oauthSecretKept') : 'whsec_…'" />
-        </label>
-        <div class="webhook-secret-actions">
-          <el-tag :type="setting.hasResendWebhookSecret ? 'success' : 'warning'" size="small">{{ $t(setting.hasResendWebhookSecret ? 'resendWebhookConfigured' : 'resendWebhookUnconfigured') }}</el-tag>
-          <el-button type="primary" :loading="isSaving('resendWebhookSecret')" :disabled="isSaving('resendWebhookSecret')" @click="saveWebhookSecret">{{ $t('save') }}</el-button>
-        </div>
-      </div>
-    </div>
     <div v-if="inArea('storage')" class="settings-card">
       <div class="card-title"><Icon icon="mingcute:scan-line" width="15" height="15"/>{{ $t('aiCode') }}</div>
       <div class="card-content">
@@ -373,7 +359,6 @@ import {isEmail} from "@/utils/verify-utils.js";
 import {useUiStore} from "@/store/ui.js";
 import {useSysSetting} from "../use-sys-setting.js";
 import NoticeEditor from "../components/notice-editor.vue";
-import { useServerStore } from '@/store/server.js';
 import { useRoute } from 'vue-router';
 import {testS3Connection} from '@/request/setting';
 
@@ -390,20 +375,12 @@ const sectionArea = computed(() => {
   if (['tgBot','otherEmail','forwardingRules'].includes(key)) return 'forward'
   if (['signUpVerification','loginVerification','addEmailVerification'].includes(key)) return 'verify'
   if (['noticeTitle','noticePopup','popUp'].includes(key)) return 'notice'
-  if (key === 'resendWebhookTitle') return 'webhook'
   if (['workersAi','aiModel','aiCodeEnable','s3Configuration','storageType'].includes(key)) return 'storage'
   return 'all'
 })
 const inArea = area => sectionArea.value === 'all' || sectionArea.value === area
 const uiStore = useUiStore()
 const {setting, isSaving, clearS3Loading, editSetting, change, beforeChange, onSettingsLoaded, onSettingsDirty} = useSysSetting()
-const webhookSecret = ref('')
-const webhookServer = useServerStore()
-const webhookUrl = computed(() => new URL(webhookServer.getActiveBaseURL().replace(/\/+$/, '') + '/webhooks', window.location.origin).href)
-onSettingsLoaded(() => { webhookSecret.value = '' })
-async function saveWebhookSecret() {
-  if (await editSetting({ resendWebhookSecret: webhookSecret.value })) webhookSecret.value = ''
-}
 
 const r2DomainShow = ref(false)
 const r2DomainInput = ref('')
@@ -510,7 +487,7 @@ onSettingsLoaded(() => {
   if (forwardBaseline === undefined || forwardSnapshot() === forwardBaseline) resetForwardEmail()
   if (ruleBaseline === undefined || ruleSnapshot() === ruleBaseline) resetForwardRules()
 })
-onSettingsDirty(() => (forwardBaseline !== undefined && forwardSnapshot() !== forwardBaseline) || (ruleBaseline !== undefined && ruleSnapshot() !== ruleBaseline) || (aiFilterBaseline !== undefined && JSON.stringify(aiCodeFilterData.value) !== aiFilterBaseline) || !!webhookSecret.value || !!turnstileForm.siteKey || !!turnstileForm.secretKey, () => { resetForwardEmail();resetForwardRules();resetAiCodeFilter();webhookSecret.value='';turnstileForm.siteKey='';turnstileForm.secretKey='' })
+onSettingsDirty(() => (forwardBaseline !== undefined && forwardSnapshot() !== forwardBaseline) || (ruleBaseline !== undefined && ruleSnapshot() !== ruleBaseline) || (aiFilterBaseline !== undefined && JSON.stringify(aiCodeFilterData.value) !== aiFilterBaseline) || !!turnstileForm.siteKey || !!turnstileForm.secretKey, () => { resetForwardEmail();resetForwardRules();resetAiCodeFilter();turnstileForm.siteKey='';turnstileForm.secretKey='' })
 
 function resetAiCodeFilter() {
   aiCodeFilterData.value = Array.isArray(setting.value.aiCodeFilter)
@@ -944,10 +921,6 @@ function saveNoticePopup() {
   margin: 0 0 12px;
   line-height: 1.6;
 }
-.webhook-endpoint { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 18px; font-size: 12px; }
-.webhook-endpoint code { overflow-wrap: anywhere; color: var(--el-text-color-secondary); }
-.webhook-secret-field { display: flex; flex-direction: column; gap: 10px; font-size: 12px; }
-.webhook-secret-actions { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 .ai-model-name {
   font-size: 12px;

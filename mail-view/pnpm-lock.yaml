@@ -26,6 +26,9 @@ importers:
       axios:
         specifier: ^1.7.8
         version: 1.11.0
+      beanheads-vue:
+        specifier: 1.2.1
+        version: 1.2.1
       compressorjs:
         specifier: ^1.2.1
         version: 1.2.1
@@ -75,15 +78,12 @@ importers:
         specifier: ^4.5.0
         version: 4.5.1(vue@3.5.20)
     devDependencies:
-      '@tailwindcss/oxide-win32-x64-msvc':
-        specifier: ^4.2.2
-        version: 4.2.2
       '@tailwindcss/vite':
         specifier: ^4.2.2
         version: 4.2.2(vite@7.1.5(jiti@2.6.1)(less@4.4.1)(lightningcss@1.32.0)(sass@1.91.0)(terser@5.43.1))
       '@vitejs/plugin-vue':
-        specifier: ^5.2.1
-        version: 5.2.4(vite@7.1.5(jiti@2.6.1)(less@4.4.1)(lightningcss@1.32.0)(sass@1.91.0)(terser@5.43.1))(vue@3.5.20)
+        specifier: ^6.0.1
+        version: 6.0.11(vite@7.1.5(jiti@2.6.1)(less@4.4.1)(lightningcss@1.32.0)(sass@1.91.0)(terser@5.43.1))(vue@3.5.20)
       less:
         specifier: ^4.2.2
         version: 4.4.1
@@ -924,6 +924,9 @@ packages:
     resolution: {integrity: sha512-dfUnCxiN9H4ap84DvD2ubjw+3vUNpstxa0TneY/Paat8a3R4uQZDLSvWjmznAY/DoahqTHl9V46HF/Zs3F29pg==}
     engines: {node: '>= 10.0.0'}
 
+  '@rolldown/pluginutils@1.1.1':
+    resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
+
   '@rollup/plugin-babel@5.3.1':
     resolution: {integrity: sha512-WFfdLWU/xVWKeRQnKmIAQULUI7Il0gZnBIH/ZFO069wYIfPu+8zrfp/KMW0atmELoRDq8FbiP3VCss9MhCut7Q==}
     engines: {node: '>= 10.0.0'}
@@ -1213,12 +1216,12 @@ packages:
   '@types/web-bluetooth@0.0.21':
     resolution: {integrity: sha512-oIQLCGWtcFZy2JW77j9k8nHzAOpqMHLQejDA48XXMWH6tjCQHz5RCFz1bzsmROyL6PUm+LLnUiI4BCn221inxA==}
 
-  '@vitejs/plugin-vue@5.2.4':
-    resolution: {integrity: sha512-7Yx/SXSOcQq5HiiV3orevHUFn+pmMB4cgbEkDYgnkUWb0WfeQ/wa2yFv6D5ICiCQOVpjA7vYDXrC7AGO8yjDHA==}
-    engines: {node: ^18.0.0 || >=20.0.0}
+  '@vitejs/plugin-vue@6.0.11':
+    resolution: {integrity: sha512-m48lskIUJGlB6qUiYhDMI8nd2ngeidz2U4nKTjqI13cFMu5rH8JeEILPkDtK9Fk/TjBA2pkj8AlbenqDaKu+ww==}
+    engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
-      vite: ^5.0.0 || ^6.0.0
-      vue: ^3.2.25
+      vite: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
+      vue: ^3.2.25 || ^3.6.0-rc.15
 
   '@vue/compiler-core@3.5.20':
     resolution: {integrity: sha512-8TWXUyiqFd3GmP4JTX9hbiTFRwYHgVL/vr3cqhr4YQ258+9FADwvj7golk2sWNGHR67QgmCZ8gz80nQcMokhwg==}
@@ -1389,6 +1392,9 @@ packages:
 
   balanced-match@1.0.2:
     resolution: {integrity: sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==}
+
+  beanheads-vue@1.2.1:
+    resolution: {integrity: sha512-SCbIFB0oPvzUYiwA+joZ3c62VPZl76WLNTpEmpM2L/B7UhRLBsFzSIV9y5S+XDDkk4FkMAa14VGIrvcapbW5BQ==}
 
   binary-extensions@2.3.0:
     resolution: {integrity: sha512-Ceh+7ox5qe7LJuLHoY0feh3pHuUDHAcRUeyL2VYghZwfpkNIy/+8Ocg0a3UuSoYzavmylwuLWQOf3hl0jjMMIw==}
@@ -3884,6 +3890,8 @@ snapshots:
       '@parcel/watcher-win32-x64': 2.5.1
     optional: true
 
+  '@rolldown/pluginutils@1.1.1': {}
+
   '@rollup/plugin-babel@5.3.1(@babel/core@7.28.3)(rollup@2.79.2)':
     dependencies:
       '@babel/core': 7.28.3
@@ -4047,7 +4055,8 @@ snapshots:
   '@tailwindcss/oxide-win32-arm64-msvc@4.2.2':
     optional: true
 
-  '@tailwindcss/oxide-win32-x64-msvc@4.2.2': {}
+  '@tailwindcss/oxide-win32-x64-msvc@4.2.2':
+    optional: true
 
   '@tailwindcss/oxide@4.2.2':
     optionalDependencies:
@@ -4089,8 +4098,9 @@ snapshots:
 
   '@types/web-bluetooth@0.0.21': {}
 
-  '@vitejs/plugin-vue@5.2.4(vite@7.1.5(jiti@2.6.1)(less@4.4.1)(lightningcss@1.32.0)(sass@1.91.0)(terser@5.43.1))(vue@3.5.20)':
+  '@vitejs/plugin-vue@6.0.11(vite@7.1.5(jiti@2.6.1)(less@4.4.1)(lightningcss@1.32.0)(sass@1.91.0)(terser@5.43.1))(vue@3.5.20)':
     dependencies:
+      '@rolldown/pluginutils': 1.1.1
       vite: 7.1.5(jiti@2.6.1)(less@4.4.1)(lightningcss@1.32.0)(sass@1.91.0)(terser@5.43.1)
       vue: 3.5.20
 
@@ -4335,6 +4345,12 @@ snapshots:
       - supports-color
 
   balanced-match@1.0.2: {}
+
+  beanheads-vue@1.2.1:
+    dependencies:
+      vue: 3.5.20
+    transitivePeerDependencies:
+      - typescript
 
   binary-extensions@2.3.0: {}
 

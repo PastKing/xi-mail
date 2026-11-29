@@ -199,6 +199,12 @@
     >
       <template #dropdown>
         <el-dropdown-menu>
+          <el-dropdown-item v-if="rightClickEmail.isDraft" @click="emit('jump', rightClickEmail)">
+            <div class="right-dropdown-item">
+              <Icon icon="mingcute:edit-2-line" width="18" height="18" />
+              <span>{{ t('editDraft') }}</span>
+            </div>
+          </el-dropdown-item>
           <el-dropdown-item v-if="['email'].includes(props.type)" @click="emailRead(rightClickEmail.emailId)" >
             <template #default>
               <div class="right-dropdown-item">
@@ -215,7 +221,7 @@
               </div>
             </template>
           </el-dropdown-item>
-          <el-dropdown-item v-if="['email','send','outbox', 'star'].includes(props.type)" @click="openForward(rightClickEmail)">
+          <el-dropdown-item v-if="!rightClickEmail.isDraft && ['email','send','outbox', 'star'].includes(props.type)" @click="openForward(rightClickEmail)">
             <template #default>
               <div class="right-dropdown-item">
                 <Icon icon="mingcute:share-forward-line" width="18" height="18"  />
@@ -223,7 +229,7 @@
               </div>
             </template>
           </el-dropdown-item>
-          <el-dropdown-item v-if="['email','send','outbox', 'star'].includes(props.type)" @click="starChange(rightClickEmail)">
+          <el-dropdown-item v-if="!rightClickEmail.isDraft && ['email','send','outbox', 'star'].includes(props.type)" @click="starChange(rightClickEmail)">
             <template #default>
               <div class="right-dropdown-item">
                 <Icon icon="mingcute:star-line" width="18" height="18"/>
@@ -251,21 +257,21 @@
             <template #default>
               <div class="right-dropdown-item">
                 <Icon icon="mingcute:search-line" width="18" height="18" />
-                <span>{{t('searchSender')}}</span>
+                <span>{{t('allMailSearchSender')}}</span>
               </div>
             </template>
           </el-dropdown-item>
           <el-dropdown-item v-if="props.type === 'all-email' && rightClickEmail.type === 0 && hasPerm('setting:set') && rightClickEmail.sendEmail?.includes('@')" @click="emit('block-sender-domain',rightClickEmail.sendEmail)">
-            <div class="right-dropdown-item"><Icon icon="mingcute:shield-line" width="18" height="18"/><span>{{ t('blockSenderDomain') }}</span></div>
+            <div class="right-dropdown-item"><Icon icon="mingcute:shield-line" width="18" height="18"/><span>{{ t('allMailBlockDomain') }}</span></div>
           </el-dropdown-item>
-          <el-dropdown-item v-if="props.type === 'all-email' && rightClickEmail.sendEmail" @click="handleSearch('sendEmail',rightClickEmail.sendEmail)"><div class="right-dropdown-item"><Icon icon="mingcute:search-line" width="18" height="18"/><span>{{t('searchSenderAddress')}}</span></div></el-dropdown-item>
-          <el-dropdown-item v-if="props.type === 'all-email' && rightClickEmail.sendEmail" @click="copySenderAddress"><div class="right-dropdown-item"><Icon icon="mingcute:copy-line" width="18" height="18"/><span>{{t('copySenderAddress')}}</span></div></el-dropdown-item>
-          <el-dropdown-item v-if="props.type === 'all-email' && rightClickEmail.toEmail" @click="copyRecipientAddress"><div class="right-dropdown-item"><Icon icon="mingcute:copy-line" width="18" height="18"/><span>{{t('copyRecipientAddress')}}</span></div></el-dropdown-item>
-          <el-dropdown-item v-if="hasPerm(props.type === 'all-email' ? 'all-email:delete' : 'email:delete')" @click="rightDelete(rightClickEmail.emailId)">
+          <el-dropdown-item v-if="props.type === 'all-email' && rightClickEmail.sendEmail" @click="handleSearch('sendEmail',rightClickEmail.sendEmail)"><div class="right-dropdown-item"><Icon icon="mingcute:search-line" width="18" height="18"/><span>{{t('allMailSearchSenderAddress')}}</span></div></el-dropdown-item>
+          <el-dropdown-item v-if="props.type === 'all-email' && rightClickEmail.sendEmail" @click="copySenderAddress"><div class="right-dropdown-item"><Icon icon="mingcute:copy-line" width="18" height="18"/><span>{{t('allMailCopySender')}}</span></div></el-dropdown-item>
+          <el-dropdown-item v-if="props.type === 'all-email' && rightClickEmail.toEmail" @click="copyRecipientAddress"><div class="right-dropdown-item"><Icon icon="mingcute:copy-line" width="18" height="18"/><span>{{t('allMailCopyRecipient')}}</span></div></el-dropdown-item>
+          <el-dropdown-item v-if="hasPerm(props.type === 'all-email' ? 'all-email:delete' : 'email:delete')" @click="rightDelete(rightClickEmail)">
             <template #default>
               <div class="right-dropdown-item">
                 <Icon icon="mingcute:delete-2-line" width="18" height="18" />
-                <span>{{t('delete')}}</span>
+                <span>{{t(props.type === 'all-email' ? 'allMailDelete' : 'delete')}}</span>
               </div>
             </template>
           </el-dropdown-item>
@@ -615,7 +621,7 @@ function visibleChange(e) {
 
 const handleContextmenu = (event, email) => {
 
-  if (props.type === 'draft' || email.isDraft) {
+  if (props.type === 'draft') {
     return
   }
 
@@ -746,33 +752,26 @@ function localRead(emailIds) {
   })
 }
 
-function rightDelete(emailId) {
-
-  if (props.type === 'all-email') {
-    ElMessageBox.confirm(t('delOneEmailConfirm'), {
-      confirmButtonText: t('confirm'),
-      cancelButtonText: t('cancel'),
-      type: 'warning'
-    }).then(() => {
-      props.emailDelete([emailId]).then(() => {
-        ElMessage({
-          message: t('delSuccessMsg'),
-          type: 'success',
-          plain: true
-        })
-        emailStore.deleteIds = [emailId];
-      })
-    })
-    return;
+async function rightDelete({ emailId, isDraft }) {
+  if (isDraft || props.type === 'all-email') {
+    try {
+      await ElMessageBox.confirm(t(isDraft ? 'deleteDraftConfirm' : 'delOneEmailConfirm'), {
+        confirmButtonText: t('confirm'),
+        cancelButtonText: t('cancel'),
+        type: 'warning'
+      });
+    } catch {
+      return;
+    }
   }
-  props.emailDelete([emailId]).then(() => {
-    ElMessage({
-      message: t('delSuccessMsg'),
-      type: 'success',
-      plain: true
-    })
-    emailStore.deleteIds = [emailId];
-  })
+  try {
+    await props.emailDelete([emailId]);
+    ElMessage({ message: t('delSuccessMsg'), type: 'success', plain: true });
+    if (!isDraft) emailStore.deleteIds = [emailId];
+  } catch (error) {
+    if (isDraft) ElMessage.error(t('deleteDraftFailed'));
+    else throw error;
+  }
 }
 
 function handleSearch(type, value) {
@@ -1542,6 +1541,8 @@ function loadData() {
   align-items: center;
   gap: 8px;
   line-height: 1;
+
+  span { white-space: nowrap; }
 
   svg {
     flex: 0 0 18px;

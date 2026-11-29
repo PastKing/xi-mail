@@ -38,16 +38,17 @@
               <button type="button" class="avatar-shuffle" :aria-label="$t('avatarShuffle')" :title="$t('avatarShuffleHint')" @click.stop="shuffleAvatar"><Icon icon="mingcute:refresh-2-line" width="13" height="13" /></button>
             </div>
             <div class="panel-name">{{ userStore.user.name }}</div>
-            <el-tooltip :content="$t('clickToCopy')" placement="top" :show-after="200">
-              <div class="panel-id" v-if="userStore.user.displayId" @click="copyEmail(userStore.user.displayId)">
-                <Icon icon="mingcute:idcard-line" width="12" height="12" />
+            <el-tooltip v-if="userStore.user.displayId" :content="$t('displayId')" placement="top" popper-class="account-field-tooltip" :show-after="200" :enterable="false" :trigger-keys="[]">
+              <div class="panel-id" @click="copyEmail(userStore.user.displayId)">
                 {{ userStore.user.displayId }}
                 <Icon icon="mingcute:copy-2-line" width="11" height="11" class="panel-id-copy" />
               </div>
             </el-tooltip>
-            <div class="panel-email" @click="copyEmail(userStore.user.email)">
-              {{ userStore.user.email }}
-            </div>
+            <el-tooltip :content="$t('loginEmail')" placement="top" popper-class="account-field-tooltip" :show-after="200" :enterable="false" :trigger-keys="[]">
+              <div class="panel-email" @click="copyEmail(userStore.user.email)">
+                {{ userStore.user.email }}
+              </div>
+            </el-tooltip>
             <div class="panel-role">
               <el-tag size="small" effect="plain">{{ userStore.user.role.name }}</el-tag>
             </div>
@@ -93,9 +94,9 @@ import {useEmailStore} from '@/store/email.js';
 import {useAccountStore} from '@/store/account.js';
 import {useWriterStore} from '@/store/writer.js';
 import {useRoute} from "vue-router";
-import {computed, ref, watch} from "vue";
+import {computed, ref} from "vue";
 import UserAvatar from '@/components/UserAvatar.vue';
-import {avatarHash} from '@/utils/avatar.js';
+import {useAvatarPreference} from '@/composables/useAvatarPreference.js';
 import {useSettingStore} from "@/store/setting.js";
 import {hasPerm} from "@/perm/perm.js"
 import {useI18n} from "vue-i18n";
@@ -107,18 +108,7 @@ const route = useRoute();
 const settingStore = useSettingStore();
 const serverStore = useServerStore();
 const userStore = useUserStore();
-const avatarVariant = ref('');
-const avatarOwner = computed(() => `${serverStore.activeServerId || 'local'}:${userStore.user.displayId || userStore.user.userId || userStore.user.email || 'guest'}`);
-const avatarKey = computed(() => `xi-mail:avatar:${avatarHash(avatarOwner.value).toString(36)}`);
-const avatarSeed = computed(() => `${avatarOwner.value}:${avatarVariant.value}`);
-watch(avatarKey, key => {
-  try { avatarVariant.value = localStorage.getItem(key) || ''; } catch { avatarVariant.value = ''; }
-}, {immediate:true});
-function shuffleAvatar() {
-  const bytes = crypto.getRandomValues(new Uint32Array(2));
-  avatarVariant.value = [...bytes].map(value => value.toString(36)).join('-');
-  try { localStorage.setItem(avatarKey.value, avatarVariant.value); } catch {}
-}
+const { seed: avatarSeed, shuffle: shuffleAvatar } = useAvatarPreference();
 const uiStore = useUiStore();
 const logoutLoading = ref(false)
 const userInfoShow = ref(false)
@@ -454,24 +444,27 @@ function clickLogout() {
 }
 
 .panel-id {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-family: 'SF Mono', 'Fira Code', monospace;
-  font-size: 11px;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--regular-text-color);
-  letter-spacing: 0.3px;
   margin-top: 4px;
   margin-bottom: 2px;
   cursor: pointer;
   transition: color 0.15s ease;
 
-  .panel-id-copy { opacity: 0; transition: opacity 0.15s ease; }
+  .panel-id-copy { position: absolute; inset-inline-start: calc(100% + 5px); opacity: 0; transition: opacity 0.15s ease; }
 
   &:hover {
     color: var(--el-color-primary);
     .panel-id-copy { opacity: 1; }
   }
+}
+
+:global(.account-field-tooltip) {
+  pointer-events: none;
 }
 
 .panel-role {

@@ -134,6 +134,19 @@
             }}</el-button>
           </div>
         </div>
+        <form class="settings-inline-field resend-webhook" @submit.prevent="saveWebhookSecret">
+          <h3>{{ t('resendWebhookTitle') }}</h3>
+          <p>{{ t('resendWebhookDescription') }}</p>
+          <div class="webhook-endpoint"><span>{{ t('oauthCallbackUrl') }}</span><code>{{ webhookUrl }}</code></div>
+          <label class="webhook-secret-field"><span>Signing Secret</span>
+            <el-input v-model="webhookSecret" type="password" show-password autocomplete="new-password"
+              :disabled="webhookSaving" :placeholder="setting.hasResendWebhookSecret ? t('oauthSecretKept') : 'whsec_…'" />
+          </label>
+          <div class="webhook-secret-actions">
+            <el-tag :type="setting.hasResendWebhookSecret ? 'success' : 'warning'" size="small">{{ t(setting.hasResendWebhookSecret ? 'resendWebhookConfigured' : 'resendWebhookUnconfigured') }}</el-tag>
+            <el-button type="primary" native-type="submit" :loading="webhookSaving" :disabled="webhookSaving">{{ t('save') }}</el-button>
+          </div>
+        </form>
       </div>
     </div>
     <el-dialog
@@ -279,6 +292,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { Icon } from '@iconify/vue';
 import { useI18n } from 'vue-i18n';
+import { useServerStore } from '@/store/server.js';
 import { useSysSetting } from '../use-sys-setting.js';
 defineOptions({ name: 'sys-setting-registration' });
 const props = defineProps({settingsArea:{type:String,default:''}});
@@ -286,7 +300,7 @@ const route = useRoute();
 const sectionArea = computed(() => {
   if (props.settingsArea) return props.settingsArea;
   if (['emailPrefix','randomPrefixLength','addAccount','multipleEmail'].includes(route.query.find)) return 'address';
-  if (['receiveEmail','sendEmail','autoRefresh','noRecipientTitle','sendProvider'].includes(route.query.find)) return 'delivery';
+  if (['receiveEmail','sendEmail','autoRefresh','noRecipientTitle','sendProvider','resendWebhookTitle'].includes(route.query.find)) return 'delivery';
   return '';
 });
 const inArea = area => !sectionArea.value || sectionArea.value === area;
@@ -299,7 +313,16 @@ const {
   editSetting,
   change,
   beforeChange,
+  onSettingsDirty,
 } = useSysSetting();
+const serverStore = useServerStore();
+const webhookUrl = computed(() => new URL(serverStore.getActiveBaseURL().replace(/\/+$/, '') + '/webhooks', window.location.origin).href);
+const webhookSecret = ref('');
+const webhookSaving = computed(() => isSaving('resendWebhookSecret'));
+onSettingsDirty(() => !!webhookSecret.value, () => { webhookSecret.value = ''; });
+async function saveWebhookSecret() {
+  if (!webhookSaving.value && await editSetting({ resendWebhookSecret: webhookSecret.value })) webhookSecret.value = '';
+}
 const providerDialogShow = ref(false),
   tokenDialogShow = ref(false);
 const tokenAction = ref('');
@@ -463,6 +486,12 @@ async function deleteToken() {
 }
 </script>
 <style scoped lang="scss">
+.resend-webhook.settings-inline-field { padding-top: 16px; border-top: 1px solid var(--el-border-color-extra-light); border-bottom: 0; }
+.resend-webhook h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.webhook-endpoint { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 12px; font-size: 12px; }
+.webhook-endpoint code { min-width: 0; overflow-wrap: anywhere; color: var(--el-text-color-secondary); }
+.webhook-secret-field { display: grid; gap: 8px; font-size: 12px; }
+.webhook-secret-actions { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .email-prefix {
   display: flex;
   justify-content: space-between;
