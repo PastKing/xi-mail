@@ -67,6 +67,7 @@ const requirePerms = [
 	'/user/batchSetStatus',
 	'/user/batchRestore',
 	'/regKey/add',
+	'/regKey/update',
 	'/regKey/list',
 	'/regKey/delete',
 	'/regKey/clearNotUse',
@@ -102,7 +103,7 @@ const premKey = {
 	'setting:query': ['/setting/query', '/setting/globalToken', '/sub-worker/list', '/translation/config'],
 	'setting:set': ['/setting/set', '/setting/setBackground','/setting/deleteBackground', '/setting/senderDomain/block', '/setting/s3/test', '/setting/globalToken/enabled', '/setting/globalToken/generate', '/sub-worker/', '/translation/save', '/translation/generate', '/translation/catalog/refresh', '/translation/register'],
 	'analysis:query': ['/analysis/echarts'],
-	'reg-key:add': ['/regKey/add'],
+	'reg-key:add': ['/regKey/add', '/regKey/update'],
 	'reg-key:query': ['/regKey/list','/regKey/history', '/role/selectUse'],
 	'reg-key:delete': ['/regKey/delete','/regKey/clearNotUse'],
 };

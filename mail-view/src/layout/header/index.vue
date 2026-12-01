@@ -1,12 +1,13 @@
 <template>
-  <div class="header" :class="{ 'not-send': !hasPerm('email:send'), 'is-navigation-shell': !hasAsideNav }">
-    <div class="header-left">
+  <div class="header" :class="{ 'not-send': !hasPerm('email:send'), 'is-navigation-shell': !hasAsideNav, 'is-embedded': embedded }">
+    <div v-if="!embedded" class="header-left">
       <hanburger v-if="hasAsideNav" @click="changeAside" />
       <span class="breadcrumb-item">{{ $t(route.meta.title) }}</span>
     </div>
 
     <button v-perm="'email:send'" type="button" class="compose-btn" :aria-label="$t('composeMail')" :title="$t('composeMail')" @click="openSend">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15.8 3.2 1-1a2.2 2.2 0 0 1 3.1 0l1.9 1.9a2.2 2.2 0 0 1 0 3.1l-1 1-5-5Zm-1.4 1.4 5 5L8.6 20.4l-5.7 1.3 1.3-5.7L14.4 4.6Z" /></svg>
+      <Icon class="compose-icon" icon="mingcute:edit-2-line" width="18" height="18" aria-hidden="true" />
+      <span v-if="embedded" class="compose-label">{{ $t('composeMail') }}</span>
     </button>
 
     <div class="toolbar">
@@ -102,6 +103,8 @@ import {hasPerm} from "@/perm/perm.js"
 import {useI18n} from "vue-i18n";
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import {useServerStore} from "@/store/server.js"
+
+defineProps({ embedded: { type: Boolean, default: false } })
 
 const {t} = useI18n();
 const route = useRoute();
@@ -268,6 +271,11 @@ function clickLogout() {
   padding-left: 18px;
 }
 
+.header.is-embedded {
+  padding: 0 12px 0 8px;
+  gap: 6px;
+}
+
 .header-left {
   display: flex;
   align-items: center;
@@ -303,8 +311,6 @@ function clickLogout() {
   transition: background-color 0.15s ease;
   flex-shrink: 0;
 
-  svg { width: 20px; height: 20px; fill: currentColor; }
-
   &:hover {
     background: var(--el-fill-color-light);
   }
@@ -321,6 +327,10 @@ function clickLogout() {
   gap: 4px;
   margin-left: auto;
 }
+
+.is-embedded .toolbar { gap: 2px; }
+
+.is-embedded .avatar-btn { margin-left: 2px; }
 
 .tool-btn {
   width: 36px;

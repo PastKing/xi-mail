@@ -24,6 +24,7 @@ import securityRateLimit from './security-rate-limit-service';
 import { createRegistration } from './registration-service';
 import { assertStrongPassword } from '../utils/password-policy';
 import twoFactor from './two-factor-service';
+import { checkPasswordLogin, recordPasswordLoginFailure } from './password-login-policy';
 
 const loginService = {
 
@@ -198,17 +199,7 @@ const loginService = {
 		const password = params?.password;
 		if (!email || email.length > 320 || (!noVerifyPwd && (typeof password !== 'string' || !password || password.length > 256)))
 			throw new BizError(t('invalidCredentials'));
-		if (!noVerifyPwd) {
-			const ip = c.req?.header('CF-Connecting-IP') || 'unknown';
-			await securityRateLimit.consume(c, 'login-ip', ip, 60, 300);
-			const failures = await securityRateLimit.check(c, 'login-failure-ip', ip, 20);
-			const {loginVerify, loginVerifyCount} = await settingService.loginVerificationPolicy(c);
-			if (loginVerify === 0 || (loginVerify === 2 && failures >= loginVerifyCount)) {
-				if (!params.token) throw new BizError(t('emptyBotToken'), 428);
-				await turnstileService.verify(c, params.token, 'login');
-			}
-			await securityRateLimit.loginCredentials(c, email);
-		}
+		if (!noVerifyPwd) await checkPasswordLogin(c, email, params.token);
 
 		const userRow = await userService.selectByEmailIncludeDel(c, email);
 
@@ -216,7 +207,7 @@ const loginService = {
 		const validPassword = noVerifyPwd || await cryptoUtils.verifyPassword(password,
 			userRow?.salt || 'xi-mail-login-dummy-salt', userRow?.password || cryptoUtils.DUMMY_HASH);
 		if (!userRow || userRow.isDel === isDel.DELETE || !validPassword) {
-			if (!noVerifyPwd) await securityRateLimit.consume(c, 'login-failure-ip', c.req?.header('CF-Connecting-IP') || 'unknown', 20, 900);
+			if (!noVerifyPwd) await recordPasswordLoginFailure(c);
 			throw new BizError(t('invalidCredentials'));
 		}
 

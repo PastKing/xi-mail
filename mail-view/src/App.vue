@@ -8,6 +8,7 @@
 import { useI18n } from "vue-i18n";
 import { watch,ref } from "vue";
 import {useSettingStore} from "@/store/setting.js";
+import {applyColorTheme} from "@/utils/color-theme.js";
 const settingStore = useSettingStore()
 import zhCn from 'element-plus/es/locale/lang/zh-cn';
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
@@ -33,10 +34,6 @@ watch(()=>settingStore.lang,async id=>{const value=id==='zh'?zhCn:(await (elemen
 locale.value = settingStore.lang
 watch(() => settingStore.lang, () => locale.value = settingStore.lang)
 
-// Apply color theme to <html> data attribute so CSS variables cascade
-function applyTheme(theme) {
-  document.documentElement.dataset.colorTheme = theme || 'indigo'
-}
-applyTheme(settingStore.settings?.colorTheme)
-watch(() => settingStore.settings?.colorTheme, applyTheme)
+applyColorTheme(settingStore.settings?.colorTheme)
+watch(() => settingStore.settings?.colorTheme, applyColorTheme)
 </script>

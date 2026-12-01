@@ -29,7 +29,7 @@
         <loading/>
       </div>
       <div class="code-box">
-        <div class="code-item" v-for="item in regKeyData">
+        <div class="code-item" v-for="item in regKeyData" :key="item.regKeyId">
           <div class="code-info">
             <div class="info-left">
               <div class="info-left-item">
@@ -57,6 +57,7 @@
                   <el-dropdown-menu>
                     <el-dropdown-item @click="copyCode(item.code)">{{ $t('copy') }}</el-dropdown-item>
                     <el-dropdown-item @click="openHistory(item)">{{ $t('history') }}</el-dropdown-item>
+                    <el-dropdown-item v-if="canEdit(item)" @click="openEdit(item)">{{ $t('change') }}</el-dropdown-item>
                     <el-dropdown-item @click="deleteRegKey(item)">{{ $t('delete') }}</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -69,11 +70,11 @@
         <el-empty v-if="!regKeyFirst" :image-size="isMobile ? 120 : null" :description="$t('noCodeFound')"/>
       </div>
     </el-scrollbar>
-    <el-dialog v-model="showAdd" class="invite-create-dialog" :title="$t('addRegKey')" @closed="resetForm" :close-on-click-modal="!addLoading" :close-on-press-escape="!addLoading" :show-close="!addLoading">
+    <el-dialog v-model="showAdd" class="invite-create-dialog" :title="$t(editTarget ? 'editRegKey' : 'addRegKey')" @closed="resetForm" :close-on-click-modal="!addLoading" :close-on-press-escape="!addLoading" :show-close="!addLoading">
       <el-form class="invite-create-form" label-position="top" :disabled="addLoading" @submit.prevent="submit">
         <el-form-item :label="$t('regKey')">
         <el-input v-model="addForm.code" :aria-label="$t('regKey')" :maxlength="128" :placeholder="$t('regKey')" autocomplete="off">
-          <template #suffix>
+          <template v-if="!editTarget" #suffix>
             <el-tooltip :content="$t('regenerate')" :trigger-keys="[]"><button type="button" class="xi-icon-button" :disabled="addLoading" :aria-label="$t('regenerate')" @click.stop="genCode"><Icon icon="mingcute:refresh-2-line" width="16" height="16" /></button></el-tooltip>
           </template>
         </el-input>
@@ -84,8 +85,8 @@
           <el-option v-for="item in roleList" :label="item.name" :value="item.roleId" :key="item.roleId"/>
         </el-select>
         </el-form-item>
-        <el-form-item :label="$t('inviteUses')">
-          <el-input-number v-model="addForm.count" :aria-label="$t('inviteUses')" controls-position="right" :precision="0" :min="1" :max="99999" />
+        <el-form-item :label="$t(editTarget ? 'remainingUses' : 'inviteUses')">
+          <el-input-number v-model="addForm.count" :aria-label="$t(editTarget ? 'remainingUses' : 'inviteUses')" controls-position="right" :precision="0" :min="editTarget ? 0 : 1" :max="99999" />
         </el-form-item>
         </div>
         <el-form-item :label="$t('validUntil')">
@@ -101,39 +102,43 @@
         <div class="invite-expiry-presets"><el-button v-for="days in [7,30,90]" :key="days" size="small" :type="addForm.expireTime === expiryAfter(days) ? 'primary' : 'default'" plain @click="setExpiry(days)">{{ $t('inviteQuickExpiry',{days}) }}</el-button></div>
         <p class="invite-form-hint">{{ $t('inviteExpiryHint') }}</p>
         </el-form-item>
-        <div class="invite-preview">
+        <div v-if="!editTarget" class="invite-preview">
           <span class="invite-form-hint">{{ $t('invitePreview') }}</span>
           <button type="button" :disabled="!addForm.code.trim()" :aria-label="$t('inviteCopyCode')" @click="copyCode(addForm.code.trim())"><span>{{ addForm.code.trim() || '—' }}</span><Icon icon="mingcute:copy-line" width="16" /></button>
           <span class="invite-form-hint">{{ roleList.find(item=>item.roleId === addForm.roleId)?.name || '—' }} · {{ $t('inviteUses') }} {{ addForm.count || '—' }} · {{ addForm.expireTime || '—' }}</span>
         </div>
         <el-button class="invite-submit" type="primary" native-type="submit" :loading="addLoading"
-        >{{ $t('add') }}
+        >{{ $t(editTarget ? 'save' : 'add') }}
         </el-button>
       </el-form>
     </el-dialog>
-    <el-dialog class="history-list" v-model="showRegKeyHistory" :title="$t('useHistory')">
-      <div class="loading" :class="historyLoading ? 'loading-show' : 'loading-hide'">
-        <loading/>
-      </div>
-      <el-table v-if="!historyLoading" :data="historyList" :fit="true" style="height: 100%">
-        <el-table-column :min-width="emailColumnWidth" property="email" :label="$t('user')"
+    <el-dialog class="history-list" v-model="showRegKeyHistory" :title="$t('useHistory')" @close="historyRequest++">
+      <el-table v-loading="historyLoading" :data="historyList" :empty-text="$t('inviteHistoryEmpty')" max-height="min(360px, 50dvh)">
+        <el-table-column property="email" :label="$t('user')"
                          :show-overflow-tooltip="true"/>
-        <el-table-column :width="createTimeColumnWidth" :formatter="formatUserCreateTime" property="createTime"
-                         :label="$t('date')" fixed="right" :show-overflow-tooltip="true"/>
+        <el-table-column :formatter="formatUserCreateTime" property="createTime"
+                         :label="$t('date')" :show-overflow-tooltip="true"/>
       </el-table>
+      <div v-if="historyTotal > 0" class="invite-history-footer">
+        <span>{{ $t('inviteHistoryTotal', { total: historyTotal }) }}</span>
+        <el-pagination v-if="historyTotal > historyPageSize" small layout="prev, pager, next" :pager-count="5"
+                       :current-page="historyPage" :page-size="historyPageSize" :total="historyTotal"
+                       :disabled="historyLoading" @current-change="loadHistory" />
+      </div>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import {defineOptions, nextTick, reactive, ref, watch} from "vue"
+import {defineOptions, reactive, ref, watch} from "vue"
 import {Icon} from "@iconify/vue";
 import loading from "@/components/loading/index.vue";
 import {useSettingStore} from "@/store/setting.js";
 import {roleSelectUse} from "@/request/role.js";
 import {useRoleStore} from "@/store/role.js";
-import {regKeyAdd, regKeyList, regKeyClearNotUse, regKeyDelete, regKeyHistory} from "@/request/reg-key.js";
-import {getTextWidth} from "@/utils/text.js";
+import {regKeyAdd, regKeyList, regKeyClearNotUse, regKeyDelete, regKeyHistory, regKeyUpdate} from "@/request/reg-key.js";
+import {useUserStore} from '@/store/user.js';
+import {hasPerm} from '@/perm/perm.js';
 import dayjs from "dayjs";
 import {tzDayjs} from "@/utils/day.js";
 import {useI18n} from "vue-i18n";
@@ -145,6 +150,7 @@ defineOptions({
 
 const roleStore = useRoleStore();
 const settingStore = useSettingStore();
+const userStore = useUserStore();
 const params = reactive({
   code: '',
 })
@@ -153,12 +159,16 @@ const {t} = useI18n()
 const roleList = reactive([])
 const addLoading = ref(false)
 const showAdd = ref(false)
+const editTarget = ref(null)
 const regKeyLoading = ref(true)
 const regKeyFirst = ref(true)
 const showRegKeyHistory = ref(false)
-const historyList = reactive([])
-const emailColumnWidth = ref(0)
-const createTimeColumnWidth = ref(0)
+const historyList = ref([])
+const historyTotal = ref(0)
+const historyPage = ref(1)
+const historyPageSize = ref(10)
+let historyInviteId
+let historyRequest = 0
 const historyLoading = ref(false)
 const isMobile = window.innerWidth < 1025
 
@@ -176,7 +186,7 @@ getList(true)
 roleSelectUse().then(list => {
   roleList.length = 0
   roleList.push(...list)
-  if (showAdd.value && !addForm.roleId) addForm.roleId = list.find(role=>role.isDefault)?.roleId ?? list[0]?.roleId ?? null
+  if (showAdd.value && !editTarget.value && !addForm.roleId) addForm.roleId = list.find(role=>role.isDefault)?.roleId ?? list[0]?.roleId ?? null
 })
 
 watch(() => roleStore.refresh, () => {
@@ -187,40 +197,30 @@ watch(() => roleStore.refresh, () => {
 })
 
 function openHistory(regKey) {
-
-  historyList.length = 0
-  historyLoading.value = true
-  regKeyHistory(regKey.regKeyId).then(list => {
-
-    historyList.push(...list)
-    if (list.length > 0) {
-
-      const email = list.reduce((a, b) =>
-          compareByLengthAndUpperCase(a, b, 'email')
-      ).email;
-
-      emailColumnWidth.value = getTextWidth(email) + 30
-      emailColumnWidth.value = emailColumnWidth.value < 300 ? emailColumnWidth.value : 300
-      const createTime = list.reduce((a, b) =>
-          compareByLengthAndUpperCase(a, b, 'createTime')
-      ).createTime;
-      createTimeColumnWidth.value = getTextWidth(createTime)
-    }
-
-  }).finally(() => {
-    historyLoading.value = false
-  })
-
+  historyInviteId = regKey.regKeyId
+  historyList.value = []
+  historyTotal.value = 0
+  historyPage.value = 1
   showRegKeyHistory.value = true
+  loadHistory(1)
 }
 
-const compareByLengthAndUpperCase = (a, b, key) => {
-  const getUpperCaseCount = (str) => (str.match(/[A-Z]/g) || []).length;
-  if (a[key].length === b[key].length) {
-    return getUpperCaseCount(a[key]) > getUpperCaseCount(b[key]) ? a : b;
+async function loadHistory(page) {
+  const request = ++historyRequest
+  historyLoading.value = true
+  try {
+    const data = await regKeyHistory(historyInviteId, page)
+    if (request !== historyRequest) return
+    historyList.value = data.list
+    historyTotal.value = data.total
+    historyPageSize.value = data.size
+    historyPage.value = data.page
+  } catch {
+    // The request interceptor displays the error.
+  } finally {
+    if (request === historyRequest) historyLoading.value = false
   }
-  return a[key].length > b[key].length ? a : b;
-};
+}
 
 function formatUserCreateTime(regKey) {
   const createTime = tzDayjs(regKey.createTime);
@@ -332,6 +332,8 @@ function clearNotUse() {
 function submit() {
   if (addLoading.value) return
   const code = addForm.code.trim()
+  const target = editTarget.value
+  const expiryChanged = !target || addForm.expireTime !== (target.expireDate ?? null)
 
   if (!code) {
     ElMessage({
@@ -352,7 +354,7 @@ function submit() {
     return
   }
 
-  if (!addForm.expireTime) {
+  if (expiryChanged && !addForm.expireTime) {
     ElMessage({
       message: t('emptyTimeMsg'),
       type: "error",
@@ -360,11 +362,11 @@ function submit() {
     })
     return
   }
-  if (addForm.expireTime < dayjs().tz('Asia/Shanghai').format('YYYY-MM-DD')) { ElMessage.error(t('inviteInvalidExpiry'));return }
+  if (expiryChanged && addForm.expireTime < dayjs().tz('Asia/Shanghai').format('YYYY-MM-DD')) { ElMessage.error(t('inviteInvalidExpiry'));return }
 
-  if (!Number.isInteger(addForm.count) || addForm.count < 1 || addForm.count > 99999) {
+  if (!Number.isInteger(addForm.count) || addForm.count < (target ? 0 : 1) || addForm.count > 99999) {
     ElMessage({
-      message: t('inviteInvalidCount'),
+      message: t(target ? 'inviteInvalidRemaining' : 'inviteInvalidCount'),
       type: "error",
       plain: true
     })
@@ -372,11 +374,14 @@ function submit() {
   }
 
   addLoading.value = true
-  regKeyAdd({...addForm,code}).then(() => {
+  const payload = { ...addForm, code }
+  if (!expiryChanged) delete payload.expireTime
+  const save = target ? regKeyUpdate({ ...payload, regKeyId: target.regKeyId, previousCount: target.count }) : regKeyAdd(payload)
+  save.then(() => {
     showAdd.value = false
     resetForm()
     ElMessage({
-      message: t('addSuccessMsg'),
+      message: t(target ? 'saveSuccessMsg' : 'addSuccessMsg'),
       type: "success",
       plain: true
     })
@@ -406,7 +411,18 @@ function deleteRegKey(regKey) {
 }
 
 function resetForm() {
+  editTarget.value = null
   Object.assign(addForm,{code:'',count:1,roleId:null,expireTime:null})
+}
+
+function canEdit(item) {
+  return hasPerm('reg-key:add') && (userStore.user.type === 0 || userStore.user.userId === item.userId)
+}
+
+function openEdit(item) {
+  editTarget.value = item
+  Object.assign(addForm, { code: item.code, count: item.count, roleId: item.roleId, expireTime: item.expireDate ?? null })
+  showAdd.value = true
 }
 
 function openAdd() {
@@ -455,7 +471,7 @@ function disabledExpiry(date) { return dayjs(date).format('YYYY-MM-DD') < dayjs(
   .code-box {
     padding: 15px 15px 25px 15px;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
     gap: 15px;
 
     .code-item {
@@ -519,11 +535,14 @@ function disabledExpiry(date) { return dayjs(date).format('YYYY-MM-DD') < dayjs(
   }
 }
 
-.history-list .loading {
-  position: absolute;
-  top: 10px;
-  z-index: 0;
-  background: rgba(255, 255, 255, 0);
+.invite-history-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 :deep(.history-list .el-dialog__header) {
