@@ -337,6 +337,8 @@ const zh = {
     turnstileSetting: 'Turnstile 人机验证',
     signUpVerification: '注册验证',
     loginVerification: '登录验证',
+    loginVerifyPluginHint: '开启登录验证后，浏览器插件将无法登录。',
+    loginVerifyPluginRuleHint: '规则触发后，浏览器插件将无法从该 IP 登录。',
     loginVerifyThreshold: '登录验证失败次数阈值',
     loginVerifyRuleHint: '同一 IP 在 15 分钟内登录失败 {count} 次后，下次登录需人机验证。',
     addEmailVerification: '添加验证',
