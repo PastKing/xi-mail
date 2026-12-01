@@ -114,7 +114,7 @@ const activeItem = computed(() => {
     else if (['syncDelete','autoCleanEmail','newEmailNotify'].includes(anchor)) anchor = 'autoCleanEmail'
   }
   if (route.name === 'sys-setting-integration') {
-    if (['tgBot','otherEmail','forwardingRules'].includes(anchor)) anchor = 'forwardingRules'
+    if (['tgBot','feishuBot','otherEmail','forwardingRules'].includes(anchor)) anchor = 'forwardingRules'
     else if (['signUpVerification','loginVerification','addEmailVerification'].includes(anchor)) anchor = 'signUpVerification'
     else if (['noticeTitle','noticePopup','popUp'].includes(anchor)) anchor = 'noticePopup'
     else if (['workersAi','aiModel','aiCodeEnable','s3Configuration','storageType'].includes(anchor)) anchor = 's3Configuration'

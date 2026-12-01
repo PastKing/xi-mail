@@ -7,8 +7,9 @@ import {useAccountStore} from "@/store/account.js";
 import {useUserStore} from "@/store/user.js";
 import i18n from "@/i18n/index.js";
 import { OAUTH_PROVIDERS } from '@/config/oauth-providers.js';
+import {applyColorTheme} from '@/utils/color-theme.js';
 
-export const SYS_SETTING_VERSION = 'v3.6.16'
+export const SYS_SETTING_VERSION = 'v3.6.17'
 
 let context = null
 
@@ -62,9 +63,7 @@ function createContext() {
       hasPersisted = true
       setting.value = {...settingData,...edits}
       settingStore.domainList = settingData.domainList
-      if (setting.value.colorTheme) {
-        document.documentElement.dataset.colorTheme = setting.value.colorTheme
-      }
+      if (setting.value.colorTheme) applyColorTheme(setting.value.colorTheme)
       firstLoading.value = false
       loadedHandlers.forEach(handler => handler(completingJob?.keys || []))
     })
@@ -98,6 +97,8 @@ function createContext() {
     delete settingForm.domainList
     delete settingForm.hasResendWebhookSecret
     delete settingForm.translation
+    delete settingForm.feishuConfig
+    delete settingForm.hasTgBotToken
     // OAuth settings are saved only by the provider form, never by unrelated switches.
     for (const provider of OAUTH_PROVIDERS) {
       for (const suffix of ['Switch', 'ClientId', 'ClientSecret', 'CallbackUrl', 'HasSecret', 'MinTrustLevel']) delete settingForm[provider.id + suffix]
@@ -126,7 +127,7 @@ function createContext() {
         for (const key of keys) {
           if (!pendingSaves.some(other=>other!==job&&other.keys.includes(key)) && equal(setting.value[key],job.form[key])) setting.value[key] = clone(before[key])
         }
-        if(keys.includes('colorTheme')&&setting.value.colorTheme)document.documentElement.dataset.colorTheme=setting.value.colorTheme
+        if(keys.includes('colorTheme')&&setting.value.colorTheme)applyColorTheme(setting.value.colorTheme)
         return false
       }finally{
         pendingSaves.splice(pendingSaves.indexOf(job),1)

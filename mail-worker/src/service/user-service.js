@@ -464,13 +464,18 @@ const userService = {
 
 	},
 
-	listByRegKeyId(c, regKeyId) {
-		return orm(c)
+	listByRegKeyId(c, regKeyId, size, offset = 0) {
+		const query = orm(c)
 			.select({email: user.email,createTime: user.createTime})
 			.from(user)
 			.where(eq(user.regKeyId, regKeyId))
-			.orderBy(desc(user.userId))
-			.all();
+			.orderBy(desc(user.userId));
+		return size === undefined ? query.all() : query.limit(size).offset(offset).all();
+	},
+
+	async countByRegKeyId(c, regKeyId) {
+		const { total } = await orm(c).select({ total: count() }).from(user).where(eq(user.regKeyId, regKeyId)).get();
+		return total;
 	},
 
 	async autoBanInactiveUsers(c) {

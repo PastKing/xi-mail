@@ -16,6 +16,7 @@ import { OAUTH_PROVIDERS } from '../const/oauth-providers';
 import webhookConfig from './resend-webhook-config-service';
 import sendflareService from './sendflare-service';
 import translationService from './translation-service';
+import { feishuSettings, saveFeishuSettings } from './feishu-service';
 import {ensureStorageColumns,normalizeStoragePrefix,normalizeR2Domain,validateS3Config,objectProxyBase} from './storage-config-service';
 
 const SEND_PROVIDERS = ['resend', 'queensmtp', 'sendflare', 'cloudflare'];
@@ -177,12 +178,15 @@ const settingService = {
 
 	async get(c, showSiteKey = false) {
 
-		const [settingRow, recordList, tgMsgCode, loginPolicy] = await Promise.all([
+		const [settings, recordList, tgMsgCode, loginPolicy, feishuConfig] = await Promise.all([
 			this.query(c),
 			verifyRecordService.selectListByIP(c),
 			this.telegramCodeEnabled(c),
-			this.loginVerificationPolicy(c)
+			this.loginVerificationPolicy(c),
+			feishuSettings(c)
 		]);
+		const { tgBotToken, ...settingRow } = settings;
+		settingRow.hasTgBotToken = Boolean(tgBotToken);
 		delete settingRow.regKeyHintEn;
 
 
@@ -228,10 +232,15 @@ const settingService = {
 		settingRow.objectProxyBase=objectProxyBase(c,settingRow);
 		if(!settingRow.attachmentStorage||settingRow.attachmentStorage==='auto')settingRow.attachmentStorage=settingRow.storageType;
 
-		return {...settingRow, tgMsgCode, ...loginPolicy, loginVerification: loginPolicy.loginVerify === 0};
+		return {...settingRow, tgMsgCode, feishuConfig, ...loginPolicy, loginVerification: loginPolicy.loginVerify === 0};
 	},
 
 	async set(c, params) {
+		if (Object.hasOwn(params, 'feishuConfig')) {
+			// Save the credentials independently from ordinary site settings.
+			if (Object.keys(params).length !== 1) throw new BizError('请单独保存飞书机器人配置', 400);
+			return saveFeishuSettings(c, params.feishuConfig);
+		}
 		if (Object.hasOwn(params, 'loginVerification')) {
 			if (typeof params.loginVerification !== 'boolean') throw new BizError(t('loginVerificationInvalid'), 400);
 			params.loginVerify ??= params.loginVerification ? 0 : 1;
@@ -247,6 +256,12 @@ const settingService = {
 		const hasLoginPatch = Object.keys(loginPatch).length > 0;
 		let loginPolicy;
 		const settingData = await this.query(c);
+		delete params.hasTgBotToken;
+		if (Object.hasOwn(params, 'tgBotToken')) {
+			if (typeof params.tgBotToken !== 'string') throw new BizError('Telegram 机器人 Token 格式无效', 400);
+			params.tgBotToken = params.tgBotToken.trim();
+			if (!params.tgBotToken) delete params.tgBotToken;
+		}
 		if (hasLoginPatch || Object.hasOwn(params, 'siteKey') || Object.hasOwn(params, 'secretKey')) {
 			loginPolicy = {...await this.loginVerificationPolicy(c), ...loginPatch};
 			const {loginVerify, loginVerifyCount} = loginPolicy;

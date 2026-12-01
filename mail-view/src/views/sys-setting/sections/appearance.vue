@@ -2,7 +2,7 @@
   <div class="sys-setting-section">
     <div class="settings-card appearance-card">
       <div class="card-title">{{ $t('appearance') }}</div>
-      <div class="card-content">
+      <div class="card-content appearance-content">
         <!-- Color themes -->
         <div class="appearance-block">
           <div><span>{{ $t('colorTheme') }}</span></div>
@@ -20,6 +20,17 @@
             >
               <Icon v-if="setting.colorTheme === theme.id" icon="mingcute:check-fill" width="14" height="14" color="#fff" />
             </button>
+            <label class="custom-swatch" :class="{ active: isCustomTheme(setting.colorTheme) }" :style="isCustomTheme(setting.colorTheme) ? { background: customColor } : undefined" :title="$t('customColor')">
+              <Icon v-if="!isCustomTheme(setting.colorTheme)" icon="mingcute:palette-line" width="17" height="17" />
+              <Icon v-else icon="mingcute:check-fill" width="14" height="14" color="#fff" />
+              <input
+                type="color"
+                :value="customColor"
+                :aria-label="$t('customColor')"
+                @input="customColor = $event.target.value"
+                @change="applyCustomColor($event.target.value)"
+              />
+            </label>
           </div>
         </div>
 
@@ -69,13 +80,12 @@
               <div v-else class="layout-preview lp-top">
                 <div class="lp-full-col">
                   <div class="lp-hbar">
-                    <div class="lp-h-dot"></div>
-                    <div class="lp-h-dot"></div>
-                    <div class="lp-h-dot"></div>
-                    <div class="lp-h-dot"></div>
+                    <span class="lp-h-brand"><i></i><b></b></span>
+                    <span class="lp-h-links"><i class="active"></i><i></i><i></i></span>
+                    <span class="lp-h-user"></span>
                   </div>
                   <div class="lp-top-bar"></div>
-                  <div class="lp-body"></div>
+                  <div class="lp-body lp-top-body"><i></i><i></i></div>
                 </div>
               </div>
               <span class="tpl-label">{{ mode.label }}</span>
@@ -119,11 +129,12 @@
 </template>
 
 <script setup>
-import {computed, defineOptions} from "vue";
+import {computed, defineOptions, ref} from "vue";
 import {Icon} from "@iconify/vue";
 import {useI18n} from "vue-i18n";
 import {LOGIN_TEMPLATES, normalizeLoginTemplate} from '@/config/login-templates.js';
 import {useSysSetting} from "../use-sys-setting.js";
+import {applyColorTheme as setColorTheme} from '@/utils/color-theme.js';
 
 defineOptions({
   name: 'sys-setting-appearance'
@@ -131,6 +142,7 @@ defineOptions({
 
 const {t} = useI18n()
 const {setting, editSetting} = useSysSetting()
+const customColor = ref(isCustomTheme(setting.value.colorTheme) ? setting.value.colorTheme : '#6366f1')
 
 const colorThemes = [
   { id: 'indigo',  background: 'linear-gradient(135deg, #6366f1, #4f46e5)', label: 'Indigo'  },
@@ -151,9 +163,21 @@ const layoutModes = computed(() => [
 const loginTemplates = computed(() => LOGIN_TEMPLATES.map(template => ({ id: template.id, label: t(template.label) })))
 
 function applyColorTheme(id) {
+  setColorTheme(id)
   setting.value.colorTheme = id
-  document.documentElement.dataset.colorTheme = id
   editSetting({colorTheme: id})
+}
+
+function isCustomTheme(value) {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+}
+
+function applyCustomColor(value) {
+  if (!isCustomTheme(value)) return
+  customColor.value = value.toLowerCase()
+  setting.value.colorTheme = customColor.value
+  setColorTheme(customColor.value)
+  editSetting({colorTheme: customColor.value})
 }
 
 function applyLayoutMode(id) {
@@ -168,18 +192,23 @@ function applyLoginTemplate(id) {
 </script>
 
 <style scoped lang="scss">
-.appearance-block {
-  display: flex;
+.appearance-content {
+  display: flex !important;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
+  gap: 0 !important;
+  padding-top: 0 !important;
+}
+
+.appearance-block {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
   min-width: 0;
-  padding: 12px 0;
+  padding: 14px 0;
   border-bottom: 1px solid var(--el-border-color-extra-light);
 
-  &:last-child {
-    border-bottom: none;
-  }
+  &:last-child { border-bottom: 0; }
 
   > div:first-child {
     font-size: 14px;
@@ -189,41 +218,73 @@ function applyLoginTemplate(id) {
 
   > div:last-child {
     justify-content: flex-start;
-    width: 100%;
+    justify-self: start;
+    width: fit-content;
+    max-width: 100%;
+    min-width: 0;
     flex-shrink: 1;
   }
 }
 
 .theme-swatches {
   display: flex;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .swatch {
+  position: relative;
   width: 32px;
   height: 32px;
+  flex: 0 0 32px;
   border-radius: 50%;
-  border: 3px solid transparent;
+  border: 2px solid transparent;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s, transform 0.15s;
   outline: none;
 
-  &:hover { transform: scale(1.1); }
+  &:hover { transform: scale(1.06); }
 
   &.active {
-    border-color: var(--el-color-primary);
-    box-shadow: 0 0 0 2px var(--el-bg-color), 0 0 0 4px var(--el-color-primary);
+    border-color: var(--el-bg-color);
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 1px;
   }
+}
+
+.custom-swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  overflow: hidden;
+  border: 1px solid var(--el-border-color);
+  border-radius: 50%;
+  color: var(--el-text-color-secondary);
+  background: conic-gradient(#f43f5e,#f59e0b,#10b981,#0ea5e9,#a855f7,#f43f5e);
+  cursor: pointer;
+
+  &.active {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+  }
+
+  svg { filter: drop-shadow(0 1px 1px #0005); color: white; }
+  input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  &:focus-within { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
 }
 
 .template-previews {
   display: flex;
-  gap: 12px;
+  align-items: flex-start;
   flex-wrap: wrap;
+  gap: 12px;
 }
 
 .appearance-block button:focus-visible {
@@ -241,11 +302,12 @@ function applyLoginTemplate(id) {
   cursor: pointer;
   padding: 0;
   outline: none;
-  flex-shrink: 0;
+  width: 100px;
+  flex: 0 0 100px;
 
   .tpl-preview {
     width: 100px;
-    height: 64px;
+    height: 58px;
     border-radius: 8px;
     overflow: hidden;
     border: 2px solid var(--el-border-color-lighter);
@@ -273,8 +335,9 @@ function applyLoginTemplate(id) {
 /* layout mode selector */
 .layout-options {
   display: flex;
-  gap: 12px;
+  align-items: flex-start;
   flex-wrap: wrap;
+  gap: 12px;
 }
 
 .layout-opt {
@@ -287,11 +350,12 @@ function applyLoginTemplate(id) {
   cursor: pointer;
   padding: 0;
   outline: none;
-  flex-shrink: 0;
+  width: 100px;
+  flex: 0 0 100px;
 
   .layout-preview {
     width: 100px;
-    height: 64px;
+    height: 58px;
     border-radius: 8px;
     overflow: hidden;
     border: 2px solid var(--el-border-color-lighter);
@@ -363,21 +427,62 @@ function applyLoginTemplate(id) {
 }
 
 .lp-hbar {
-  height: 8px;
-  background: #1a1a22;
-  border-radius: 2px;
+  height: 12px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 3px;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   padding: 0 4px;
   flex-shrink: 0;
 }
 
-.lp-h-dot {
-  width: 10px;
-  height: 3px;
-  background: #3f3f52;
-  border-radius: 1px;
+.lp-h-brand {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 22px;
+  flex: 0 0 22px;
+
+  i { width: 5px; height: 5px; border-radius: 2px; background: var(--el-color-primary); }
+  b { width: 12px; height: 2px; border-radius: 2px; background: var(--el-text-color-placeholder); }
+}
+
+.lp-h-links {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+
+  i { width: 13px; height: 2px; border-radius: 2px; background: var(--el-border-color); }
+  i.active { background: var(--el-color-primary); }
+}
+
+.lp-h-user {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: var(--el-fill-color-dark);
+}
+
+.lp-top-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 1px 0 0;
+  background: transparent;
+
+  i {
+    min-height: 12px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 3px;
+    background:
+      linear-gradient(var(--el-fill-color-dark), var(--el-fill-color-dark)) 3px 3px / 12px 2px no-repeat,
+      repeating-linear-gradient(0deg, transparent 0 3px, var(--el-fill-color) 3px 4px) 3px 8px / calc(100% - 6px) calc(100% - 10px) no-repeat,
+      var(--el-bg-color);
+  }
 }
 
 .lp-island {
@@ -539,4 +644,15 @@ function applyLoginTemplate(id) {
 .tpl-grid i { position: absolute; left: 10px; top: 14px; width: 33px; height: 38px; border: 1px solid #34332c; background: #fbf9f2; }
 .tpl-grid b { position: absolute; right: 10px; top: 17px; width: 20px; height: 20px; border-radius: 50%; background: #c4513a; }
 .tpl-grid span { position: absolute; right: 10px; top: 39px; width: 20px; height: 14px; background: #d5aa57; }
+
+@media (max-width: 900px) {
+  .appearance-block { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+}
+
+@media (max-width: 540px) {
+  .appearance-block { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 9px; padding: 12px 0; }
+  .theme-swatches { gap: 9px; }
+  .template-previews, .layout-options { gap: 10px; }
+  .tpl-card, .layout-opt { gap: 6px; }
+}
 </style>

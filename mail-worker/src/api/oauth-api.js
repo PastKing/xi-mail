@@ -3,6 +3,7 @@ import result from "../model/result";
 import oauthService from "../service/oauth-service";
 import { OAUTH_PROVIDERS } from '../const/oauth-providers';
 import rateLimit from '../service/security-rate-limit-service';
+import { readJsonBody } from '../lib/json-body';
 
 for (const provider of OAUTH_PROVIDERS) {
   app.post(`/oauth/${provider.apiId}/authorize`, async c => {
@@ -12,6 +13,6 @@ for (const provider of OAUTH_PROVIDERS) {
   });
   app.post(`/oauth/${provider.apiId}/login`, async c => {
     c.header('Cache-Control', 'no-store');
-    return c.json(result.ok(await oauthService.finish(c, await c.req.json(), 'login', provider.id)));
+    return c.json(result.ok(await oauthService.finish(c, await readJsonBody(c), 'login', provider.id)));
   });
 }

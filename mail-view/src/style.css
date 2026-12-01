@@ -234,6 +234,27 @@
 @import './themes/sky.css';
 @import './themes/purple.css';
 
+[data-color-theme="custom"] {
+  --el-color-primary: var(--xi-custom-primary);
+  --el-color-primary-dark-2: color-mix(in srgb, var(--xi-custom-primary) 78%, black);
+  --el-color-primary-light-3: color-mix(in srgb, var(--xi-custom-primary) 70%, white);
+  --el-color-primary-light-5: color-mix(in srgb, var(--xi-custom-primary) 50%, white);
+  --el-color-primary-light-7: color-mix(in srgb, var(--xi-custom-primary) 30%, white);
+  --el-color-primary-light-8: color-mix(in srgb, var(--xi-custom-primary) 20%, white);
+  --el-color-primary-light-9: color-mix(in srgb, var(--xi-custom-primary) 8%, white);
+  --xi-gradient: linear-gradient(135deg, var(--xi-custom-primary), var(--el-color-primary-dark-2));
+  --xi-gradient-hover: linear-gradient(135deg, var(--el-color-primary-dark-2), var(--xi-custom-primary));
+  --login-switch-color: var(--xi-custom-primary);
+  --choose-account-background: var(--el-color-primary-light-8);
+  --email-hover-background: var(--el-color-primary-light-9);
+}
+
+.dark[data-color-theme="custom"],
+.dark [data-color-theme="custom"] {
+  --email-hover-background: color-mix(in srgb, var(--xi-custom-primary) 24%, #1d2026);
+  --choose-account-background: color-mix(in srgb, var(--xi-custom-primary) 28%, #1d2026);
+}
+
 .el-input {
   --el-input-text-color: var(--el-text-color-primary) !important;
 }

@@ -283,6 +283,13 @@ describe('SendFlare provider', () => {
 });
 
 describe('Role boundaries for personal integrations', () => {
+	it.each(['/mail-share/read', '/mail-share/content', '/oauth/github/login'])('returns a client error for malformed JSON at %s', async path => {
+		const response = await worker.fetch(new Request('https://local.example/api' + path, {
+			method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{',
+		}), c.env, {});
+		expect(await response.json()).toMatchObject({ code: 400 });
+		expect(remote).not.toHaveBeenCalled();
+	});
 	async function call(path, method = 'GET', body) {
 		const auth = { tokens: [], sessions: {}, user: { userId: 10, email: 'user@local.example' }, refreshTime: new Date().toISOString() };
 		sessionService.add(c, auth, 'fixture', 'password');
@@ -304,6 +311,7 @@ describe('Role boundaries for personal integrations', () => {
 		['/allEmail/senderStatistics', 'GET'],
 		['/transfer/create', 'POST'],
 		['/transfer/accept', 'PUT'],
+		['/regKey/update', 'PUT'],
 		['/my/oauth', 'GET'],
 		['/translation/config', 'GET'],
 		['/translation/generate', 'POST'],

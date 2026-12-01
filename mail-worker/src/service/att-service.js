@@ -12,6 +12,7 @@ import settingService from "./setting-service";
 import { attachmentDisposition } from '../utils/object-policy';
 import attachmentAccess, {attachmentKeyFromUrl} from './attachment-access-service';
 import BizError from '../error/biz-error';
+import verifyUtils from '../utils/verify-utils';
 
 const attService = {
 
@@ -38,7 +39,8 @@ const attService = {
 	},
 
 	list(c, params, userId) {
-		const { emailId } = params;
+		const emailId = verifyUtils.positiveId(params?.emailId);
+		if (!emailId) throw new BizError('邮件 ID 无效', 400);
 
 		return orm(c).select().from(att).where(
 			and(

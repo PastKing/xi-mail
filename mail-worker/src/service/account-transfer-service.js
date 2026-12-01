@@ -8,6 +8,7 @@ import { t } from '../i18n/i18n';
 import userService from './user-service';
 import roleService from './role-service';
 import permService from './perm-service';
+import verifyUtils from '../utils/verify-utils';
 
 async function canTransfer(c, userId, permission) {
     const user = await userService.selectByIdIncludeDel(c, userId);
@@ -23,7 +24,10 @@ async function isPrimaryAccount(c, userId, email) {
 const accountTransferService = {
 
     async create(c, params, fromUserId) {
-        const { accountId, toDisplayId } = params;
+        const accountId = verifyUtils.positiveId(params?.accountId);
+        const toDisplayId = params?.toDisplayId;
+        if (!accountId) throw new BizError(t('accountNotFound'), 400);
+        if (typeof toDisplayId !== 'string' || !toDisplayId.trim()) throw new BizError(t('userNotFound'), 400);
 
         // Validate the account belongs to fromUserId
         const accountRow = await orm(c).select().from(account)
@@ -74,7 +78,9 @@ const accountTransferService = {
         }).run();
     },
 
-    async accept(c, transferId, userId) {
+    async accept(c, requestedId, userId) {
+        const transferId = verifyUtils.positiveId(requestedId);
+        if (!transferId) throw new BizError(t('transferNotFound'), 400);
         const transferRow = await orm(c).select().from(accountTransfer)
             .where(and(
                 eq(accountTransfer.transferId, transferId),
@@ -121,7 +127,9 @@ const accountTransferService = {
         if (!results[0].meta?.changes) throw new BizError(t('transferUnavailable'), 409);
     },
 
-    async reject(c, transferId, userId) {
+    async reject(c, requestedId, userId) {
+        const transferId = verifyUtils.positiveId(requestedId);
+        if (!transferId) throw new BizError(t('transferNotFound'), 400);
         const transferRow = await orm(c).select().from(accountTransfer)
             .where(and(
                 eq(accountTransfer.transferId, transferId),

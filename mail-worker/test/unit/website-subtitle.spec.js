@@ -4,6 +4,8 @@ import {getTableConfig} from 'drizzle-orm/sqlite-core';
 import setting from '../../src/entity/setting';
 import settingService from '../../src/service/setting-service';
 import KvConst from '../../src/const/kv-const';
+import verifyRecordService from '../../src/service/verify-record-service';
+import r2Service from '../../src/service/r2-service';
 
 let db,c,values;
 function adapter(db){
@@ -28,6 +30,23 @@ beforeEach(()=>{
 });
 
 describe('Telegram verification code setting', () => {
+ it('shows only whether a token exists and keeps the stored token when the field is blank', async () => {
+  const token = 'fixture' + '-telegram-token';
+  db.prepare('UPDATE setting SET tg_bot_token=?').run(token);
+  vi.spyOn(verifyRecordService,'selectListByIP').mockResolvedValue([]);
+  vi.spyOn(r2Service,'storageType').mockResolvedValue('KV');
+  const internal = await settingService.query(c);
+  internal.tgBotToken = token;
+  const admin = await settingService.get(c);
+  expect(admin.hasTgBotToken).toBe(true);
+  expect(admin).not.toHaveProperty('tgBotToken');
+  expect((await settingService.query(c)).tgBotToken).toBe(token);
+  expect(await settingService.websiteConfig(c)).not.toHaveProperty('tgBotToken');
+  await settingService.set(c, { tgBotToken: ' ', tgMsgText: 'show' });
+  expect(db.prepare('SELECT tg_bot_token FROM setting').get().tg_bot_token).toBe(token);
+  await settingService.set(c, { tgBotToken: ' new-fixture-value ' });
+  expect(db.prepare('SELECT tg_bot_token FROM setting').get().tg_bot_token).toBe('new-fixture-value');
+ });
  it('defaults to enabled and persists explicit changes independently of other settings', async () => {
   expect(await settingService.telegramCodeEnabled(c)).toBe(true);
 

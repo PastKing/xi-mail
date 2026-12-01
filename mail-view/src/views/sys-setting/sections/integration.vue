@@ -109,6 +109,13 @@
             <el-button class="settings-action" @click="openTgSetting">{{ $t('manage') }}</el-button>
           </div>
         </div>
+        <div class="setting-item">
+          <div><span>{{ $t('feishuBot') }}</span></div>
+          <div class="forward">
+            <span>{{ $t(!setting.feishuConfig?.configured ? 'feishuNotConfigured' : setting.feishuConfig.enabled ? 'enabled' : 'disabled') }}</span>
+            <el-button class="settings-action" @click="openFeishuSetting">{{ $t('manage') }}</el-button>
+          </div>
+        </div>
         <div class="settings-inline-field">
           <div class="settings-inline-heading"><span>{{ $t('otherEmail') }}</span><el-switch v-model="forwardStatus" :active-value="0" :inactive-value="1" :aria-label="$t('otherEmail')" /></div>
           <p>{{ $t('otherEmailDesc') }}</p>
@@ -269,7 +276,7 @@
       </form>
     </el-dialog>
 
-    <el-dialog v-model="tgSettingShow" class="sys-setting-dialog forward-dialog">
+    <el-dialog v-model="tgSettingShow" class="sys-setting-dialog forward-dialog" @closed="tgBotToken = ''">
       <template #header>
         <div class="forward-head">
           <span class="forward-set-title">{{ $t('tgBot') }}</span>
@@ -279,7 +286,11 @@
         </div>
       </template>
       <div class="forward-set-body">
-        <el-input :placeholder="$t('tgBotToken')" v-model="tgBotToken"/>
+        <label class="bot-credential-field">
+          <span>{{ $t('tgBotToken') }}</span>
+          <el-input v-model="tgBotToken" type="password" autocomplete="new-password"
+                    :placeholder="setting.hasTgBotToken ? $t('botSavedCredential') : ''" />
+        </label>
         <el-input-tag tag-type="warning" :placeholder="$t('toBotTokenDesc')" v-model="tgChatId" @add-tag="addChatTag"/>
         <el-input tag-type="warning" :placeholder="$t('customDomainDesc')" v-model="customDomain"/>
         <div class="tg-msg-label">
@@ -315,6 +326,50 @@
           <el-switch v-model="tgBotStatus" :active-value="0" :inactive-value="1" :active-text="$t('enable')"
                      :inactive-text="$t('disable')"/>
           <el-button :loading="isSaving('tgBotToken')" :disabled="isSaving('tgBotToken')" type="primary" @click="tgBotSave">{{ $t('save') }}</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="feishuSettingShow" :title="$t('feishuBot')" class="sys-setting-dialog forward-dialog" @closed="clearFeishuCredentials">
+      <div class="forward-set-body">
+        <label class="bot-credential-field">
+          <span>{{ $t('feishuWebhook') }}</span>
+          <el-input v-model="feishuForm.webhook" type="password" autocomplete="off" :maxlength="160"
+                    :placeholder="$t(setting.feishuConfig?.configured ? 'botSavedCredential' : 'feishuWebhookPlaceholder')" />
+        </label>
+        <label class="bot-credential-field">
+          <span>{{ $t('feishuSigningSecret') }}</span>
+          <el-input v-model="feishuForm.secret" type="password" autocomplete="off" :maxlength="256"
+                    :placeholder="$t(setting.feishuConfig?.hasSecret ? 'botSavedCredential' : 'feishuSecretPlaceholder')" />
+        </label>
+        <div class="tg-msg-label">
+          <span class="tg-option-label">{{ $t('from') }}</span>
+          <el-select v-model="feishuForm.fromMode" :aria-label="$t('from')" popper-class="sys-setting-popper">
+            <el-option v-for="item in tgMsgFromOption" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </div>
+        <div v-for="{ field, label } in feishuDisplayFields" :key="field" class="tg-msg-label">
+          <span class="tg-option-label">{{ $t(label) }}</span>
+          <el-select v-model="feishuForm[field]" :aria-label="$t(label)" popper-class="sys-setting-popper">
+            <el-option :label="$t('show')" :value="true" />
+            <el-option :label="$t('hide')" :value="false" />
+          </el-select>
+        </div>
+        <div class="tg-msg-label">
+          <span class="tg-option-label">
+            <span>{{ $t('tgMsgCode') }}</span>
+            <el-tooltip :content="$t('feishuCodeHint')">
+              <Icon class="warning tg-option-help" icon="mingcute:information-line" width="16" height="16" />
+            </el-tooltip>
+          </span>
+          <el-switch v-model="feishuForm.includeCode" :aria-label="$t('tgMsgCode')" />
+        </div>
+      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-switch v-model="feishuForm.enabled" :active-text="$t('enable')" :inactive-text="$t('disable')"
+                     :aria-label="$t('feishuBot')" :disabled="isSaving('feishuConfig')" />
+          <el-button type="primary" :loading="isSaving('feishuConfig')" :disabled="isSaving('feishuConfig')" @click="saveFeishu">{{ $t('save') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -372,7 +427,7 @@ const route = useRoute()
 const sectionArea = computed(() => {
   if (props.settingsArea) return props.settingsArea
   const key = route.query.find
-  if (['tgBot','otherEmail','forwardingRules'].includes(key)) return 'forward'
+  if (['tgBot','feishuBot','otherEmail','forwardingRules'].includes(key)) return 'forward'
   if (['signUpVerification','loginVerification','addEmailVerification'].includes(key)) return 'verify'
   if (['noticeTitle','noticePopup','popUp'].includes(key)) return 'notice'
   if (['workersAi','aiModel','aiCodeEnable','s3Configuration','storageType'].includes(key)) return 'storage'
@@ -387,6 +442,7 @@ const r2DomainInput = ref('')
 const addS3Show = ref(false)
 const turnstileShow = ref(false)
 const tgSettingShow = ref(false)
+const feishuSettingShow = ref(false)
 const noticePopupShow = ref(false)
 const regVerifyCount = ref(1)
 const addVerifyCount = ref(1)
@@ -437,6 +493,8 @@ const tgMsgFrom = ref('')
 const tgMsgTo = ref('')
 const tgMsgText = ref('')
 const tgMsgCode = ref(true)
+const feishuForm = reactive({ webhook: '', secret: '', enabled: false, fromMode: 'show', showRecipient: true, includePreview: false, includeCode: false })
+const feishuDisplayFields = [{ field: 'showRecipient', label: 'recipient' }, { field: 'includePreview', label: 'emailText' }]
 const forwardEmail = ref([])
 const forwardStatus = ref(0)
 const ruleType = ref(0)
@@ -513,7 +571,7 @@ function aiModelLabel(m) {
 
 function openTgSetting() {
   tgBotStatus.value = setting.value.tgBotStatus
-  tgBotToken.value = setting.value.tgBotToken
+  tgBotToken.value = ''
   customDomain.value = setting.value.customDomain
   tgMsgFrom.value = setting.value.tgMsgFrom
   tgMsgText.value = setting.value.tgMsgText
@@ -521,6 +579,26 @@ function openTgSetting() {
   tgMsgTo.value = setting.value.tgMsgTo
   tgChatId.value = setting.value.tgChatId ? setting.value.tgChatId.split(',') : []
   tgSettingShow.value = true
+}
+
+function clearFeishuCredentials() {
+  feishuForm.webhook = ''
+  feishuForm.secret = ''
+}
+
+function openFeishuSetting() {
+  clearFeishuCredentials()
+  const options = setting.value.feishuConfig
+  feishuForm.enabled = options?.enabled === true
+  feishuForm.fromMode = options?.fromMode ?? 'show'
+  feishuForm.showRecipient = options?.showRecipient !== false
+  feishuForm.includePreview = options?.includePreview === true
+  feishuForm.includeCode = options?.includeCode === true
+  feishuSettingShow.value = true
+}
+
+async function saveFeishu() {
+  if (await editSetting({ feishuConfig: { ...feishuForm } })) feishuSettingShow.value = false
 }
 
 function resetForwardEmail() {
@@ -913,6 +991,12 @@ function saveNoticePopup() {
     margin-right: 20px !important;
     margin-left: 20px !important;
   }
+}
+
+.bot-credential-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
 }
 
 .ai-code-desc {
