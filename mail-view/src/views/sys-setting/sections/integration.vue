@@ -160,6 +160,7 @@
                              :disabled="isSaving('loginVerifyCount')" class="settings-number-input" @change="saveLoginVerifyCount" />
             <el-select popper-class="sys-setting-popper" v-model="setting.loginVerify"
                        :aria-label="$t('loginVerification')"
+                       aria-describedby="login-verification-hint"
                        :disabled="isSaving('loginVerify')" @change="change('loginVerify')" class="settings-compact-select">
               <el-option :value="0" :label="$t('enable')"/>
               <el-option :value="1" :label="$t('disable')"/>
@@ -167,7 +168,10 @@
             </el-select>
           </div>
         </div>
-        <p v-if="setting.loginVerify === 2" class="verify-rule-hint">{{ $t('loginVerifyRuleHint', {count:setting.loginVerifyCount}) }}</p>
+        <p id="login-verification-hint" class="verify-rule-hint">
+          <template v-if="setting.loginVerify === 2">{{ $t('loginVerifyRuleHint', {count:setting.loginVerifyCount}) }} </template>
+          {{ $t(setting.loginVerify === 2 ? 'loginVerifyPluginRuleHint' : 'loginVerifyPluginHint') }}
+        </p>
         <div class="setting-item">
           <div><span>{{ $t('addEmailVerification') }}</span></div>
           <div>
