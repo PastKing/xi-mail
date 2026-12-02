@@ -12,13 +12,14 @@
               </div>
               <div class="profile-name">
                 <span v-if="setNameShow" class="edit-name-input">
-                  <el-input v-model="accountName" :aria-label="$t('username')" @keyup.enter="setName" />
-                  <button type="button" class="edit-name" @click="setName">{{$t('save')}}</button>
+                  <el-input v-model="accountName" :aria-label="$t('senderName')" :placeholder="$t('senderNamePlaceholder')" :maxlength="80" clearable @keyup.enter="setName" />
+                  <el-button link type="primary" :loading="setNameLoading" @click="setName">{{$t('save')}}</el-button>
                 </span>
                 <span v-else class="user-name">
                   <strong>{{ userStore.user.name || userStore.user.email }}</strong>
                   <button v-if="userStore.user.account?.accountId" type="button" class="edit-name" @click="showSetName">{{$t('change')}}</button>
                 </span>
+                <p v-if="userStore.user.account?.accountId" class="sender-name-hint">{{$t('senderNameHint')}}</p>
               </div>
               <el-tooltip :content="$t('clickToCopy')" placement="top" :show-after="200" :trigger-keys="[]">
                 <button type="button" class="profile-email copyable" @click="copyText(userStore.user.email)">
@@ -109,6 +110,7 @@ const serverStore = useServerStore();
 const { seed: avatarSeed, shuffle: shuffleAvatar } = useAvatarPreference();
 const setPwdLoading = ref(false)
 const setNameShow = ref(false)
+const setNameLoading = ref(false)
 const accountName = ref(null)
 const providerLogo = id => OAUTH_PROVIDERS.find(provider => provider.id === id)?.logo
 const oauthProviders = ref([])
@@ -154,43 +156,38 @@ async function copyText(text) {
 }
 
 function showSetName() {
-  accountName.value = userStore.user.name
+  accountName.value = userStore.user.name || ''
   setNameShow.value = true
 }
 
 function setName() {
-
-  if (!accountName.value) {
-    ElMessage({
-      message: t('emptyUserNameMsg'),
-      type: 'error',
-      plain: true,
-    })
-    return;
-  }
-
-  setNameShow.value = false
-  const previousName = userStore.user.name
-  const name = accountName.value
-
-  if (name === userStore.user.name) {
+  if (setNameLoading.value) return
+  const name = accountName.value.trim()
+  if (!name) {
+    ElMessage({message: t('emptyUserNameMsg'), type: 'error', plain: true})
     return
   }
-
-  userStore.user.name = accountName.value
-
-  accountSetName(userStore.user.account.accountId,name).then(() => {
+  if (name === userStore.user.name) {
+    setNameShow.value = false
+    return
+  }
+  setNameLoading.value = true
+  accountSetName(userStore.user.account.accountId,name).then(saved => {
+    userStore.user.name = saved.name
+    userStore.user.account.name = saved.name
+    if (accountStore.currentAccount.accountId === userStore.user.account.accountId) {
+      accountStore.currentAccount.name = saved.name
+    }
+    setNameShow.value = false
     ElMessage({
       message: t('saveSuccessMsg'),
       type: 'success',
       plain: true,
     })
 
-    accountStore.changeUserAccountName = name
+    accountStore.changeUserAccountName = saved.name
 
-  }).catch(() => {
-    userStore.user.name = previousName
-  })
+  }).catch(() => {}).finally(() => { setNameLoading.value = false })
 }
 
 const pwdShow = ref(false)
@@ -277,6 +274,12 @@ function submitPwd() {
 
 </script>
 <style scoped lang="scss">
+.sender-name-hint {
+  margin: 0;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+
 .box {
   width: 100%; max-width: 1180px; margin: 0 auto; padding: 24px;
   .title { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }

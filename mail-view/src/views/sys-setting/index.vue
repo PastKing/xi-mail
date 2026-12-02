@@ -49,6 +49,7 @@ import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter} from "vue-
 import loading from "@/components/loading/index.vue";
 import {useServerStore} from "@/store/server.js";
 import {useSysSetting} from "./use-sys-setting.js";
+import {provideWecomSettings} from './components/use-wecom-settings.js';
 import SettingsSearch from './components/settings-search.vue';
 import {SETTINGS_SEARCH_KEYS} from '@/config/settings-search.js';
 import {useI18n} from 'vue-i18n';
@@ -61,6 +62,7 @@ const route = useRoute()
 const router = useRouter(), {t} = useI18n()
 const serverStore = useServerStore()
 const {firstLoading, getSettings, hasUnsavedChanges, discardUnsavedChanges} = useSysSetting()
+provideWecomSettings()
 
 const bodyRef = ref(null)
 const isOverview = computed(() => route.name === 'sys-setting-overview')

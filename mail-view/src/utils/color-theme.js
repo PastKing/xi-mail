@@ -11,4 +11,3 @@ export function applyColorTheme(theme) {
   root.dataset.colorTheme = theme || 'indigo'
   root.style.removeProperty('--xi-custom-primary')
 }
-

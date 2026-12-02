@@ -102,6 +102,7 @@
     <div v-if="inArea('forward')" class="settings-card">
       <div class="card-title"><Icon icon="mingcute:notification-line" width="15" height="15"/>{{ $t('emailPush') }}</div>
       <div class="card-content">
+        <wecom-setting/>
         <div class="setting-item">
           <div><span>{{ $t('tgBot') }}</span></div>
           <div class="forward">
@@ -418,6 +419,7 @@ import {isEmail} from "@/utils/verify-utils.js";
 import {useUiStore} from "@/store/ui.js";
 import {useSysSetting} from "../use-sys-setting.js";
 import NoticeEditor from "../components/notice-editor.vue";
+import WecomSetting from "../components/wecom-setting.vue";
 import { useRoute } from 'vue-router';
 import {testS3Connection} from '@/request/setting';
 
@@ -932,15 +934,8 @@ function saveNoticePopup() {
 }
 
 .forward-set-body {
-  display: flex;
-  flex-direction: column;
-
   .el-switch {
     align-self: end;
-  }
-
-  > *:nth-child(-n+2) {
-    margin-bottom: 15px;
   }
 
   .tg-msg-label {
@@ -972,35 +967,6 @@ function saveNoticePopup() {
       width: v-bind(tgMsgLabelWidth);
     }
   }
-}
-
-.forward-head {
-  display: flex;
-  align-items: center;
-
-  .forward-set-title {
-    top: 1px;
-    padding-right: 5px;
-    position: relative;
-    font-size: 16px;
-    font-weight: bold;
-  }
-}
-
-:deep(.forward-dialog.el-dialog) {
-  width: 500px !important;
-
-  @media (max-width: 540px) {
-    width: calc(100% - 40px) !important;
-    margin-right: 20px !important;
-    margin-left: 20px !important;
-  }
-}
-
-.bot-credential-field {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
 }
 
 .ai-code-desc {

@@ -17,6 +17,7 @@ import webhookConfig from './resend-webhook-config-service';
 import sendflareService from './sendflare-service';
 import translationService from './translation-service';
 import { feishuSettings, saveFeishuSettings } from './feishu-service';
+import wecomService from './wecom-service';
 import {ensureStorageColumns,normalizeStoragePrefix,normalizeR2Domain,validateS3Config,objectProxyBase} from './storage-config-service';
 
 const SEND_PROVIDERS = ['resend', 'queensmtp', 'sendflare', 'cloudflare'];
@@ -178,12 +179,13 @@ const settingService = {
 
 	async get(c, showSiteKey = false) {
 
-		const [settings, recordList, tgMsgCode, loginPolicy, feishuConfig] = await Promise.all([
+		const [settings, recordList, tgMsgCode, loginPolicy, feishuConfig, wecom] = await Promise.all([
 			this.query(c),
 			verifyRecordService.selectListByIP(c),
 			this.telegramCodeEnabled(c),
 			this.loginVerificationPolicy(c),
-			feishuSettings(c)
+			feishuSettings(c),
+			wecomService.query(c)
 		]);
 		const { tgBotToken, ...settingRow } = settings;
 		settingRow.hasTgBotToken = Boolean(tgBotToken);
@@ -232,7 +234,7 @@ const settingService = {
 		settingRow.objectProxyBase=objectProxyBase(c,settingRow);
 		if(!settingRow.attachmentStorage||settingRow.attachmentStorage==='auto')settingRow.attachmentStorage=settingRow.storageType;
 
-		return {...settingRow, tgMsgCode, feishuConfig, ...loginPolicy, loginVerification: loginPolicy.loginVerify === 0};
+		return {...settingRow, tgMsgCode, feishuConfig, wecomEnabled: wecom.enabled === true, ...loginPolicy, loginVerification: loginPolicy.loginVerify === 0};
 	},
 
 	async set(c, params) {
