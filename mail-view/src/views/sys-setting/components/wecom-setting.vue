@@ -3,7 +3,7 @@
     <div><span>{{ $t('wecomBot') }}</span></div>
     <div class="forward">
       <span>{{ config ? $t(config.enabled ? 'enabled' : 'disabled') : '—' }}</span>
-      <el-button class="settings-action" :loading="loading"
+      <el-button class="settings-action"
                  :aria-label="`${$t('manage')} ${$t('wecomBot')}`" @click="open">{{ $t('manage') }}</el-button>
     </div>
   </div>
@@ -84,7 +84,6 @@ const contentDefaults = { fromMode: 'show', showRecipient: true, includePreview:
 const content = reactive({ ...contentDefaults })
 const displayFields = [{ field: 'showRecipient', label: 'recipient' }, { field: 'includePreview', label: 'emailText' }]
 const optionWidth = computed(() => locale.value === 'en' ? '120px' : '100px')
-const loading = ref(false)
 const visible = ref(false)
 const enabled = ref(false)
 const webhookUrl = ref('')
@@ -93,13 +92,10 @@ const testing = ref(false)
 const busy = computed(() => saving.value || testing.value)
 
 async function loadConfig() {
-  loading.value = true
   try {
     await load()
   } catch {
     // Leave the status unknown until the next successful load.
-  } finally {
-    loading.value = false
   }
 }
 
@@ -108,9 +104,8 @@ onMounted(() => {
 })
 
 async function open() {
-  if (loading.value) return
   if (!config.value) await loadConfig()
-  if (!config.value) return
+  if (!config.value || visible.value) return
   enabled.value = config.value.enabled
   webhookUrl.value = config.value.webhookUrl || ''
   for (const key of Object.keys(contentDefaults)) {

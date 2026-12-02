@@ -12,6 +12,7 @@ import {ElMessage} from 'element-plus';
 const fixture = window.wecomFixture = {config:{enabled:false,hasWebhook:false,webhookUrl:''},queries:0,saved:[],tests:[],fail:false,delay:0,queryFailures:0};
 export async function wecomQuery(){
 fixture.queries++;
+if(new URLSearchParams(location.search).has('holdQuery'))await new Promise(resolve=>{fixture.releaseQuery=resolve;});
 if(fixture.queryFailures > 0){fixture.queryFailures--;throw new Error('mock query failure');}
 return {...fixture.config};
 }
