@@ -98,6 +98,7 @@ function createContext() {
     delete settingForm.hasResendWebhookSecret
     delete settingForm.translation
     delete settingForm.feishuConfig
+    delete settingForm.wecomEnabled
     delete settingForm.hasTgBotToken
     // OAuth settings are saved only by the provider form, never by unrelated switches.
     for (const provider of OAUTH_PROVIDERS) {

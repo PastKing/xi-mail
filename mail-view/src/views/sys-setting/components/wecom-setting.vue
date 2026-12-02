@@ -2,7 +2,7 @@
   <div class="setting-item">
     <div><span>{{ $t('wecomBot') }}</span></div>
     <div class="forward">
-      <span>{{ config ? $t(config.enabled ? 'enabled' : 'disabled') : '—' }}</span>
+      <span>{{ $t(setting.wecomEnabled ? 'enabled' : 'disabled') }}</span>
       <el-button class="settings-action"
                  :aria-label="`${$t('manage')} ${$t('wecomBot')}`" @click="open">{{ $t('manage') }}</el-button>
     </div>
@@ -70,15 +70,17 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, useId } from 'vue'
+import { computed, reactive, ref, useId } from 'vue'
 import { Icon } from '@iconify/vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { wecomSet, wecomTest } from '@/request/setting.js'
+import { useSysSetting } from '../use-sys-setting.js'
 import { useWecomSettings } from './use-wecom-settings.js'
 
 const { t, locale } = useI18n()
 const formId = useId()
+const { setting, applyExternalSettings } = useSysSetting()
 const { config, load } = useWecomSettings()
 const contentDefaults = { fromMode: 'show', showRecipient: true, includePreview: true, includeCode: false }
 const content = reactive({ ...contentDefaults })
@@ -91,27 +93,18 @@ const saving = ref(false)
 const testing = ref(false)
 const busy = computed(() => saving.value || testing.value)
 
-async function loadConfig() {
-  try {
-    await load()
-  } catch {
-    // Leave the status unknown until the next successful load.
-  }
-}
-
-onMounted(() => {
-  if (!config.value) loadConfig()
-})
-
 async function open() {
-  if (!config.value) await loadConfig()
-  if (!config.value || visible.value) return
-  enabled.value = config.value.enabled
-  webhookUrl.value = config.value.webhookUrl || ''
-  for (const key of Object.keys(contentDefaults)) {
-    content[key] = config.value[key] ?? contentDefaults[key]
+  try {
+    const settings = await load()
+    if (visible.value) return
+    enabled.value = settings.enabled
+    webhookUrl.value = settings.webhookUrl || ''
+    for (const key of Object.keys(contentDefaults)) {
+      content[key] = settings[key] ?? contentDefaults[key]
+    }
+    visible.value = true
+  } catch {
   }
-  visible.value = true
 }
 
 async function save() {
@@ -130,6 +123,7 @@ async function save() {
       hasWebhook: config.value.hasWebhook || !!url,
       webhookUrl: url || config.value.webhookUrl,
     }
+    applyExternalSettings({ wecomEnabled: enabled.value })
     visible.value = false
     ElMessage.success(t('saveSuccessMsg'))
   } catch {

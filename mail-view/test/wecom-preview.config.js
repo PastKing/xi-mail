@@ -2,14 +2,17 @@ import base from '../vite.config.js';
 
 const settings = `
 import {ref} from 'vue';
+const wecomEnabled = new URLSearchParams(location.search).has('enabled');
 const setting = ref({hasAi:false,aiCode:0,aiModels:[],aiCodeFilter:'',r2Domain:'',storageType:'r2',
-tgBotStatus:1,forwardStatus:1,ruleType:0,registerVerify:1,addEmailVerify:1,notice:1});
+tgBotStatus:1,forwardStatus:1,ruleType:0,registerVerify:1,addEmailVerify:1,notice:1,wecomEnabled});
 export function useSysSetting(){return {setting,settingLoading:ref(false),clearS3Loading:ref(false),
-onSettingsLoaded:fn=>fn(),onSettingsDirty:()=>{},isSaving:()=>false,change:()=>{},beforeChange:()=>true,editSetting:async()=>true};}
+onSettingsLoaded:fn=>fn(),onSettingsDirty:()=>{},isSaving:()=>false,change:()=>{},beforeChange:()=>true,editSetting:async()=>true,
+applyExternalSettings:patch=>Object.assign(setting.value,patch)};}
 `;
 const requests = `
 import {ElMessage} from 'element-plus';
-const fixture = window.wecomFixture = {config:{enabled:false,hasWebhook:false,webhookUrl:''},queries:0,saved:[],tests:[],fail:false,delay:0,queryFailures:0};
+const enabled = new URLSearchParams(location.search).has('enabled');
+const fixture = window.wecomFixture = {config:{enabled,hasWebhook:enabled,webhookUrl:''},queries:0,saved:[],tests:[],fail:false,delay:0,queryFailures:0};
 export async function wecomQuery(){
 fixture.queries++;
 if(new URLSearchParams(location.search).has('holdQuery'))await new Promise(resolve=>{fixture.releaseQuery=resolve;});
@@ -34,7 +37,7 @@ export default env => {
   return { ...config, plugins: [{
     name: 'wecom-preview', enforce: 'pre',
     resolveId(source, importer) {
-      if (source === '../use-sys-setting.js' && importer?.includes('/sections/integration.vue')) return '\0wecom-settings';
+      if (source === '../use-sys-setting.js' && (importer?.includes('/sections/integration.vue') || importer?.includes('/components/wecom-setting.vue'))) return '\0wecom-settings';
     },
     load(id) {
       const normalized = id.replaceAll('\\', '/');

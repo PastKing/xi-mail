@@ -66,6 +66,19 @@ describe('Telegram verification code setting', () => {
 });
 afterEach(()=>{vi.restoreAllMocks();db.close();});
 
+it('includes the WeCom status in admin settings without exposing its Webhook', async () => {
+  vi.spyOn(verifyRecordService,'selectListByIP').mockResolvedValue([]);
+  vi.spyOn(r2Service,'storageType').mockResolvedValue('KV');
+  expect((await settingService.get(c)).wecomEnabled).toBe(false);
+
+  const webhookUrl = 'https://example.test/fixture-wecom';
+  values.set(KvConst.WECOM, JSON.stringify({enabled: true, webhookUrl}));
+  const admin = await settingService.get(c);
+  expect(admin.wecomEnabled).toBe(true);
+  expect(JSON.stringify(admin)).not.toContain(webhookUrl);
+  expect(await settingService.websiteConfig(c)).not.toHaveProperty('wecomEnabled');
+});
+
 describe('Password login verification setting', () => {
  it('is opt-in, requires both Turnstile keys and preserves the public site key for registration', async () => {
   expect(await settingService.loginVerificationPolicy(c)).toEqual({loginVerify:1,loginVerifyCount:3});

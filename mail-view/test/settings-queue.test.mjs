@@ -12,6 +12,7 @@ function settingsEditor({ failFirst = false } = {}) {
     domainList: ['@sender.example'],
     send: 0,
     receive: 0,
+    wecomEnabled: false,
     websiteName: 'Original',
   };
   const setting = ref({});
@@ -61,10 +62,11 @@ test('failed queued saves roll back only their own field without blocking later 
   assert.equal(context.settingLoading.value, false);
 });
 
-test('unrelated setting changes never resubmit provider routing or binding metadata', async () => {
+test('unrelated setting changes never resubmit provider routing or robot status', async () => {
   const { context, setting, writes } = settingsEditor();
   await context.getSettings();
   setting.value.sendProviders = { 'sender.example': 'resend' };
+  setting.value.wecomEnabled = true;
   setting.value.websiteName = 'Updated';
   assert.equal(await context.change(), true);
   assert.deepEqual(writes, [{ websiteName: 'Updated' }]);
