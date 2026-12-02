@@ -18,6 +18,7 @@
     "@vueuse/core": "^12.0.0",
     "@vueuse/motion": "^3.0.3",
     "axios": "^1.7.8",
+    "beanheads-vue": "1.2.1",
     "compressorjs": "^1.2.1",
     "date-time-format-timezone": "^1.0.22",
     "dayjs": "^1.11.13",

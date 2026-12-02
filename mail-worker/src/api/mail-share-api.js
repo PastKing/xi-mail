@@ -2,6 +2,7 @@ import app from '../hono/hono';
 import result from '../model/result';
 import userContext from '../security/user-context';
 import shares from '../service/mail-share-service';
+import { readJsonBody } from '../lib/json-body';
 
 app.use('/mail-share/*', async (c, next) => {
  c.header('Cache-Control', 'no-store');
@@ -16,8 +17,8 @@ app.delete('/mail-share/revoke', async c => {
  return c.json(result.ok());
 });
 app.post('/mail-share/read', async c => {
- const { token, before } = await c.req.json();
+ const { token, before } = await readJsonBody(c);
  return c.json(result.ok(await shares.read(c, token, before)));
 });
-app.post('/mail-share/content', async c => c.json(result.ok(await shares.content(c, await c.req.json()))));
-app.post('/mail-share/attachment', async c => shares.attachment(c, await c.req.json()));
+app.post('/mail-share/content', async c => c.json(result.ok(await shares.content(c, await readJsonBody(c)))));
+app.post('/mail-share/attachment', async c => shares.attachment(c, await readJsonBody(c)));

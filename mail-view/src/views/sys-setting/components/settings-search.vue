@@ -25,8 +25,9 @@ const results = computed(() => {
  const terms = query.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
  if (!terms.length) return [];
  return props.sections.flatMap(section => (SETTINGS_SEARCH_KEYS[section.id] || []).map(key => {
-  const text = [translated(key),translated(key+'Desc'),translated(section.label),...(SETTINGS_SEARCH_ALIASES[key] || []).map(translated)].join(' ').toLowerCase();
-  return {section:section.id,key,routeName:section.routeName,label:t(key),category:t(section.label),icon:section.icon,text};
+  const category = key === 'resendWebhookTitle' ? 'sendProvider' : section.label;
+  const text = [translated(key),translated(key+'Desc'),translated(category),...(SETTINGS_SEARCH_ALIASES[key] || []).map(translated)].join(' ').toLowerCase();
+  return {section:section.id,key,routeName:section.routeName,label:t(key),category:t(category),icon:section.icon,text};
  })).filter(item => terms.every(term => item.text.includes(term)));
 });
 const showResults = computed(() => opened.value && !!query.value.trim());

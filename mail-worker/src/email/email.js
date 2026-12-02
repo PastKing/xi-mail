@@ -10,6 +10,7 @@ import emailUtils from '../utils/email-utils';
 import roleService from '../service/role-service';
 import userService from '../service/user-service';
 import telegramService from '../service/telegram-service';
+import { notifyFeishu } from '../service/feishu-service';
 import aiService from '../service/ai-service';
 import wecomService from '../service/wecom-service';
 import { managedSender, authenticatedSender, managedDomainList } from '../utils/sender-auth';
@@ -219,10 +220,11 @@ export async function email(message, env, ctx) {
 
 		ctx.waitUntil(wecomService.sendEmail({ env }, emailRow));
 
-		//转发到TG
-		if (tgBotStatus === settingConst.tgBotStatus.OPEN && tgChatId) {
-			await telegramService.sendEmailToBot({ env }, emailRow)
-		}
+		await Promise.all([
+			notifyFeishu({ env }, emailRow),
+			tgBotStatus === settingConst.tgBotStatus.OPEN && tgChatId
+				? telegramService.sendEmailToBot({ env }, emailRow) : undefined,
+		]);
 
 		//转发到其他邮箱
 		if (forwardStatus === settingConst.forwardStatus.OPEN && forwardEmail) {

@@ -176,7 +176,27 @@ describe('SendFlare provider', () => {
 		expect(body.from).toBe('owned@local.example');
 		expect(body.attachments).toEqual([{ filename: 'file.txt', content: 'dGVzdA==', contentType: 'text/plain', disposition: 'attachment' }]);
 	});
-	it('uses batchSend for multiple recipients and retains inline content IDs and reply headers', async () => {
+	it('uses the MIME content type rather than the numeric attachment kind for inline images', async () => {
+		remote.mockResolvedValue(Response.json({ success: true, data: { emailId: 'inline-image' } }));
+		await flare.send('token', {
+			...form(),
+			attachments: [{ filename: 'logo.png', content: 'aW1hZ2U=', type: 1, contentType: 'image/png', mimeType: 'image/png', contentId: 'image-cid' }],
+		});
+		const body = JSON.parse(remote.mock.calls[0][1].body);
+		expect(body.attachments).toEqual([{
+			filename: 'logo.png', content: 'aW1hZ2U=', contentType: 'image/png', contentId: 'image-cid', disposition: 'inline',
+		}]);
+	});
+	it('sends a reply without undocumented RFC threading headers', async () => {
+		remote.mockResolvedValue(Response.json({ success: true, data: { emailId: 'reply-id' } }));
+		await expect(flare.send('token', { ...form(), inReplyTo: '<original-message-id>' })).resolves.toBe('reply-id');
+		const [url, options] = remote.mock.calls[0];
+		const body = JSON.parse(options.body);
+		expect(url).toBe('https://api.sendflare.com/v1/send');
+		expect(body.header).toBeUndefined();
+		expect(body.replyTo).toEqual(['owned@local.example']);
+	});
+	it('uses batchSend for multiple recipients and omits unsupported reply headers', async () => {
 		remote.mockResolvedValue(Response.json({ success: true, data: ['one', 'two'] }));
 		expect(
 			await flare.send('token', {
@@ -189,7 +209,8 @@ describe('SendFlare provider', () => {
 		expect(remote.mock.calls[0][0]).toContain('/batchSend');
 		const body = JSON.parse(remote.mock.calls[0][1].body);
 		expect(body.to).toHaveLength(2);
-		expect(body.header['In-Reply-To']).toBe('<thread>');
+		expect(body.header).toBeUndefined();
+		expect(body.replyTo).toEqual(['owned@local.example']);
 		expect(body.attachments[0].disposition).toBe('inline');
 	});
 	it.each([
@@ -262,6 +283,13 @@ describe('SendFlare provider', () => {
 });
 
 describe('Role boundaries for personal integrations', () => {
+	it.each(['/mail-share/read', '/mail-share/content', '/oauth/github/login'])('returns a client error for malformed JSON at %s', async path => {
+		const response = await worker.fetch(new Request('https://local.example/api' + path, {
+			method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{',
+		}), c.env, {});
+		expect(await response.json()).toMatchObject({ code: 400 });
+		expect(remote).not.toHaveBeenCalled();
+	});
 	async function call(path, method = 'GET', body) {
 		const auth = { tokens: [], sessions: {}, user: { userId: 10, email: 'user@local.example' }, refreshTime: new Date().toISOString() };
 		sessionService.add(c, auth, 'fixture', 'password');
@@ -283,6 +311,7 @@ describe('Role boundaries for personal integrations', () => {
 		['/allEmail/senderStatistics', 'GET'],
 		['/transfer/create', 'POST'],
 		['/transfer/accept', 'PUT'],
+		['/regKey/update', 'PUT'],
 		['/my/oauth', 'GET'],
 		['/translation/config', 'GET'],
 		['/translation/generate', 'POST'],

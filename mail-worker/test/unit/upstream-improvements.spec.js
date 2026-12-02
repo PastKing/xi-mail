@@ -18,6 +18,7 @@ import { createRegistration } from '../../src/service/registration-service';
 import userService from '../../src/service/user-service';
 import accountService from '../../src/service/account-service';
 import roleService from '../../src/service/role-service';
+import accountTransferService from '../../src/service/account-transfer-service';
 import { EMAIL_LIST_HTML_LEN } from '../../src/lib/email-list-columns';
 
 let db,c,seen;
@@ -104,6 +105,28 @@ describe('Indexed mailbox queries and safe list previews',()=>{
 });
 
 describe('Admin mail loading performance',()=>{
+ it('counts a short recipient search page directly and leaves child-worker sync to the scheduler',async()=>{
+  message(1,{to_email:'owner@example.test'});
+  message(2,{to_email:'other@example.test'});
+  message(3,{to_email:'owner@example.test',status:6});
+  const params={type:'all',toEmail:'OWNER@',size:1};
+  const page=await emailService.allList(c,params);
+  expect(page.list.map(row=>row.emailId)).toEqual([1]);
+  expect(page.total).toBe(1);
+  expect(seen.some(q=>q.text.includes('count(*)'))).toBe(false);
+  expect(await emailService.allList(c,{...params,toEmail:'missing'})).toMatchObject({list:[],total:0});
+  await emailService.allEmailLatest(c,{...params,emailId:0});
+  expect(subWorkerService.syncAll).not.toHaveBeenCalled();
+ });
+ it('keeps exact totals for full search pages and older pagination clients',async()=>{
+  for(let id=1;id<=3;id++) message(id);
+  const params={type:'all',toEmail:'own@',size:2};
+  const page=await emailService.allList(c,params);
+  expect(page.list.map(row=>row.emailId)).toEqual([3,2]);
+  expect(page.total).toBe(3);
+  expect(await emailService.allList(c,{...params,emailId:2})).toMatchObject({list:[{emailId:1}],total:3});
+  expect(await emailService.allList(c,{...params,emailId:2,skipStats:'1'})).toMatchObject({list:[{emailId:1}],total:null});
+ });
  it('returns existing mail without waiting for remote sync and registers the work with the request context',async()=>{
   message(1);
   let finish;
@@ -147,6 +170,21 @@ describe('Admin mail loading performance',()=>{
   expect(JSON.stringify(result).length).toBeLessThan(2000);
   expect((await emailService.content(c,{emailId:1},1)).content).toBe(content);
  });
+});
+
+it('rejects missing transfer, mailbox and attachment IDs before accessing D1', async () => {
+ const operations = [
+  () => accountTransferService.create(c, {}, 1),
+  () => accountTransferService.create(c, { accountId: '10' }, 1),
+  () => accountTransferService.accept(c, undefined, 1),
+  () => accountTransferService.reject(c, {}, 1),
+  () => accountService.setAsTop(c, {}, 1),
+  () => accountService.cancelTop(c, { accountId: '' }, 1),
+  () => attService.list(c, {}, 1),
+ ];
+ for (const operation of operations) await expect(Promise.resolve().then(operation)).rejects.toMatchObject({ code: 400 });
+ expect(seen).toEqual([]);
+ expect(await attService.list(c, { emailId: '1' }, 1)).toEqual([]);
 });
 
 describe('Atomic registration and invitation consumption',()=>{

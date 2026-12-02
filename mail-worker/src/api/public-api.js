@@ -1,9 +1,11 @@
 import app from '../hono/hono';
 import result from '../model/result';
 import publicService from '../service/public-service';
+import { readJsonBody } from '../lib/json-body';
 
 app.post('/public/genToken', async (c) => {
-	const data = await publicService.genToken(c, await c.req.json());
+	c.header('Cache-Control', 'no-store');
+	const data = await publicService.genToken(c, await readJsonBody(c));
 	return c.json(result.ok(data));
 });
 

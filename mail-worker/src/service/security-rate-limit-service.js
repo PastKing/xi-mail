@@ -49,11 +49,6 @@ const securityRateLimit = {
     await this.ensure(c);
     await c.env.db.prepare('DELETE FROM security_rate_limit WHERE bucket = ?').bind(await this.key(scope, subject)).run();
   },
-  async login(c, email) {
-    const ip = c.req?.header('CF-Connecting-IP') || 'unknown';
-    await this.consume(c, 'login-ip', ip, 60, 300);
-    await this.loginCredentials(c, email);
-  },
   async loginCredentials(c, email) {
     const ip = c.req?.header('CF-Connecting-IP') || 'unknown';
     await this.consume(c, 'login-pair', ip + ':' + email, 8, 900);

@@ -349,14 +349,16 @@ const accountService = {
 	},
 
 	async cancelTop(c, params, userId) {
-		const { accountId } = params;
+		const accountId = verifyUtils.positiveId(params?.accountId);
+		if (!accountId) throw new BizError(t('accountNotFound'), 400);
 		await orm(c).update(account).set({ sort: 0 })
 			.where(and(eq(account.accountId, accountId), eq(account.userId, userId)))
 			.run();
 	},
 
 	async setAsTop(c, params, userId) {
-		const { accountId } = params;
+		const accountId = verifyUtils.positiveId(params?.accountId);
+		if (!accountId) throw new BizError(t('accountNotFound'), 400);
 		const userRow = await userService.selectById(c, userId);
 		const mainAccountRow = await accountService.selectByEmailIncludeDel(c, userRow.email);
 		let mainSort = mainAccountRow.sort === 0 ? 2 : mainAccountRow.sort + 1;

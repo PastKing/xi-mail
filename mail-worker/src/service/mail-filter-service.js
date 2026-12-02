@@ -19,6 +19,12 @@ function date(value) {
   return value;
 }
 
+const textFilters = [['userEmail', user.email], ['name', email.name], ['subject', email.subject], ['sendEmail', email.sendEmail], ['toEmail', email.toEmail]];
+
+export function hasAdminMailSearch(params) {
+  return Boolean(params.senderExact || params.accountEmail || textFilters.some(([key]) => params[key]));
+}
+
 // Shared by the initial list, pagination, count and live updates.
 export function mailFilterConditions(c, params) {
   const conditions = [ne(email.status, emailConst.status.SAVING)];
@@ -30,7 +36,7 @@ export function mailFilterConditions(c, params) {
     if (typeof params.senderExact !== 'string' || params.senderExact.length > 320) throw new BizError('发件地址无效',400);
     conditions.push(sql`lower(trim(${email.sendEmail})) = ${params.senderExact.trim().toLowerCase()}`);
   }
-  for (const [key, column] of [['userEmail', user.email], ['name', email.name], ['subject', email.subject], ['sendEmail', email.sendEmail], ['toEmail', email.toEmail]]) {
+  for (const [key, column] of textFilters) {
     if (params[key]) conditions.push(sql`${column} COLLATE NOCASE LIKE ${'%' + String(params[key]).slice(0, 512) + '%'}`);
   }
   if (params.accountEmail) conditions.push(or(

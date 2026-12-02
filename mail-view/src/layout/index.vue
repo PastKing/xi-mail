@@ -14,10 +14,10 @@
     />
     <IslandNav v-if="layoutMode === 'island'" />
     <div class="main-area">
-      <header class="top-bar">
+      <HNav v-if="layoutMode === 'top'" />
+      <header v-else class="top-bar">
         <Header />
       </header>
-      <HNav v-if="layoutMode === 'top'" />
       <Main />
     </div>
   </div>

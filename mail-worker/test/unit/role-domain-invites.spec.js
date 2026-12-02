@@ -5,6 +5,7 @@ import role from '../../src/entity/role';
 import perm from '../../src/entity/perm';
 import rolePerm from '../../src/entity/role-perm';
 import regKey from '../../src/entity/reg-key';
+import user from '../../src/entity/user';
 import roleService from '../../src/service/role-service';
 import regKeyService,{normalizeInviteInput} from '../../src/service/reg-key-service';
 import userService from '../../src/service/user-service';
@@ -14,7 +15,7 @@ import {readRoleDomainPolicy,writeRoleDomainPolicy} from '../../src/service/role
 let db,c;
 beforeEach(()=>{
  db=new DatabaseSync(':memory:');
- for(const table of [role,perm,rolePerm,regKey]){
+ for(const table of [role,perm,rolePerm,regKey,user]){
   const config=getTableConfig(table);
   db.exec(`CREATE TABLE ${config.name} (${config.columns.map(col=>`${col.name} ${col.getSQLType()}${col.primary?' PRIMARY KEY':''}`).join(',')})`);
  }
@@ -105,6 +106,32 @@ describe('Invitation creation input and Beijing expiry day',()=>{
   expect(results.filter(result=>result.status==='fulfilled')).toHaveLength(1);
   expect(db.prepare('SELECT COUNT(*) AS total FROM reg_key').get().total).toBe(1);
  });
+ it('updates an invitation in place, preserves its uses and rejects a stale count change',async()=>{
+  vi.spyOn(userService,'selectById').mockResolvedValue({email:'admin@example.com'});
+  await roleService.add(c,form(),1);
+  await regKeyService.add(c,{code:'original',roleId:1,count:3,expireTime:'2026-11-13'},1);
+  await regKeyService.add(c,{code:'taken',roleId:1,count:1,expireTime:'2026-11-13'},1);
+  db.exec("INSERT INTO user(email,reg_key_id) VALUES('reader@example.test',1); UPDATE reg_key SET count=2 WHERE rege_key_id=1");
+  const edit={regKeyId:1,code:'renamed',roleId:1,previousCount:3};
+  await expect(regKeyService.update(c,{...edit,count:5},1)).rejects.toMatchObject({code:409});
+  await expect(regKeyService.update(c,{...edit,code:'TAKEN',count:3},1)).rejects.toMatchObject({code:409});
+  await regKeyService.update(c,{...edit,count:3},1);
+  expect(await regKeyService.selectByCode(c,'renamed')).toMatchObject({regKeyId:1,count:2,expireTime:'2026-11-12 16:00:00'});
+  await regKeyService.update(c,{...edit,previousCount:2,count:0,expireTime:'2026-12-01'},1);
+  expect(await regKeyService.selectByCode(c,'renamed')).toMatchObject({regKeyId:1,count:0,expireTime:'2026-11-30 16:00:00'});
+  expect(await regKeyService.history(c,{regKeyId:1,page:1})).toMatchObject({total:1,list:[{email:'reader@example.test'}]});
+ });
+ it('restricts editing to the owner or administrator and enforces the role hierarchy',async()=>{
+  const actor=vi.spyOn(userService,'selectById').mockResolvedValue({email:'admin@example.com'});
+  await roleService.add(c,form(),1);
+  await roleService.add(c,{...form(),name:'Creator',key:'creator',level:10},1);
+  await regKeyService.add(c,{code:'owned',roleId:1,count:3,expireTime:'2026-11-13'},20);
+  actor.mockResolvedValue({email:'owner@example.com',type:2});
+  const edit={regKeyId:1,code:'edited',roleId:1,count:3,previousCount:3};
+  await expect(regKeyService.update(c,edit,21)).rejects.toMatchObject({code:404});
+  await expect(regKeyService.update(c,{...edit,roleId:2},20)).rejects.toMatchObject({code:403});
+  await expect(regKeyService.update(c,edit,20)).resolves.toBeUndefined();
+ });
  it('only permits invitations strictly below the creator role level',async()=>{
   await roleService.add(c,form(),1);
   await roleService.add(c,{...form(),name:'Creator',key:'creator',level:10},1);
@@ -125,4 +152,20 @@ describe('Invitation creation input and Beijing expiry day',()=>{
   await expect(regKeyService.add(c,{code:'authority',roleId:1,count:1,expireTime:'2026-11-13'},1)).rejects.toMatchObject({code:403});
   expect(db.prepare('SELECT COUNT(*) AS total FROM reg_key').get().total).toBe(0);
  });
+});
+
+it('paginates 503 invitation uses, keeping the legacy history response intact', async () => {
+ const insert=db.prepare('INSERT INTO user(email,reg_key_id) VALUES(?,?)');
+ for (let index=1;index<=503;index++) insert.run('reader-'+index+'@example.test',7);
+ insert.run('other@example.test',8);
+ const first=await regKeyService.history(c,{regKeyId:'7',page:'1'});
+ const next=await regKeyService.history(c,{regKeyId:'7',page:'2'});
+ const last=await regKeyService.history(c,{regKeyId:'7',page:'90'});
+ expect(first).toMatchObject({total:503,page:1,size:10});
+ expect(first.list).toHaveLength(10);
+ expect(first.list[0].email).toBe('reader-503@example.test');
+ expect(next.list[0].email).toBe('reader-493@example.test');
+ expect(last).toMatchObject({total:503,page:51,list:[{email:'reader-3@example.test'},{email:'reader-2@example.test'},{email:'reader-1@example.test'}]});
+ expect(await regKeyService.history(c,{regKeyId:'7'})).toHaveLength(503);
+ expect(await regKeyService.history(c,{regKeyId:9,page:1})).toMatchObject({total:0,list:[]});
 });

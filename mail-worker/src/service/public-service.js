@@ -18,6 +18,7 @@ import KvConst from '../const/kv-const';
 import subWorkerService from './sub-worker-service';
 import securityRateLimit from './security-rate-limit-service';
 import { assertStrongPassword } from '../utils/password-policy';
+import { checkPasswordLogin, recordPasswordLoginFailure } from './password-login-policy';
 
 const publicService = {
 
@@ -187,13 +188,14 @@ const publicService = {
 		const password = params?.password;
 		if (!email || email.length > 320 || typeof password !== 'string' || !password || password.length > 256)
 			throw new BizError(t('invalidCredentials'));
-		await securityRateLimit.login(c, email);
+		await checkPasswordLogin(c, email, params.token);
 
 		const userRow = await userService.selectByEmailIncludeDel(c, email);
 
 		// 三种失败统一文案，避免用于枚举管理员邮箱
 		const valid = await cryptoUtils.verifyPassword(password, userRow?.salt || 'xi-mail-login-dummy-salt', userRow?.password || cryptoUtils.DUMMY_HASH);
 		if (email !== c.env.admin.toLowerCase() || !userRow || userRow.isDel === isDel.DELETE || userRow.status === userConst.status.BAN || !valid) {
+			await recordPasswordLoginFailure(c);
 			throw new BizError(t('invalidCredentials'));
 		}
 		const { default: twoFactor } = await import('./two-factor-service');

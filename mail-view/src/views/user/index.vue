@@ -356,13 +356,17 @@
     </el-dialog>
     <el-dialog class="account-dialog" v-model="detailsShow" :title="t('userDetails')"  >
       <div class="details">
-        <div v-if="userDetails.displayId"><span class="details-item-title">{{ $t('displayId') }}:</span><span style="font-family: monospace; font-size: 13px; letter-spacing: 0.5px;">{{ userDetails.displayId }}</span></div>
+        <div v-if="userDetails.displayId"><span class="details-item-title">{{ $t('displayId') }}:</span><span class="user-details-id">{{ userDetails.displayId }}</span></div>
         <div class="user-binding-details">
           <span class="details-item-title">{{ $t('adminProviderFilter') }}:</span>
           <span v-if="!userDetails.oauthBindings?.length" class="user-binding-empty">{{ $t('adminNoBindings') }}</span>
-          <div v-for="binding in userDetails.oauthBindings || []" :key="binding.provider" class="user-binding-detail">
-            <img :src="providerLogo(binding.provider)" :alt="providerName(binding.provider)" width="22" height="22" />
-            <div><strong>{{ providerName(binding.provider) }}</strong><span>{{ binding.displayName || $t('oauthBound') }}</span><small>{{ $t('adminBoundAt') }} {{ binding.createTime ? tzDayjs(binding.createTime).format('YYYY-MM-DD HH:mm') : $t('unknown') }}</small></div>
+          <div v-else class="user-binding-list">
+            <span v-for="binding in userDetails.oauthBindings" :key="binding.provider" class="user-binding-detail">
+              <img :src="providerLogo(binding.provider)" :alt="providerName(binding.provider)" width="18" height="18" />
+              <strong>{{ providerName(binding.provider) }}</strong>
+              <span>{{ binding.displayName || $t('oauthBound') }}</span>
+              <small>{{ binding.createTime ? tzDayjs(binding.createTime).format('YYYY-MM-DD HH:mm') : $t('unknown') }}</small>
+            </span>
           </div>
         </div>
         <div v-if="!sendNumShow"><span
@@ -1444,6 +1448,7 @@ function adjustWidth() {
     padding-right: 10px;
   }
 }
+.user-details-id { font:inherit; }
 
 :deep(.linuxdo-avatar) {
   position: relative !important;
@@ -1494,12 +1499,13 @@ function adjustWidth() {
 .user-binding-button:hover, .user-binding-button:focus-visible { border-color: var(--el-color-primary); outline: none; }
 .user-binding-button img, .user-binding-detail > img { object-fit: contain; flex-shrink: 0; }
 .user-binding-empty { font-size: 12px; color: var(--el-text-color-secondary); }
-.user-binding-details { display: flex; flex-direction: column; gap: 12px; }
-.user-binding-detail { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--el-border-color-lighter); border-radius: 8px; }
-.user-binding-detail > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.user-binding-detail strong { font-size: 13px; font-weight: 500; }
-.user-binding-detail span { font-size: 12px; overflow-wrap: anywhere; }
-.user-binding-detail small { color: var(--el-text-color-secondary); font-size: 11px; }
+.user-binding-details { display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:center; column-gap:8px; min-width:0; }
+.user-binding-list { min-width:0; display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.user-binding-detail { display:inline-flex; align-items:center; gap:5px; min-width:0; max-width:100%; padding:2px 7px; border:1px solid var(--el-border-color-lighter); border-radius:6px; background:var(--el-fill-color-lighter); font-size:12px; }
+.user-binding-detail img { width:16px; height:16px; }
+.user-binding-detail strong { font-size:12px; font-weight:500; }
+.user-binding-detail > span { min-width:0; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.user-binding-detail > small { color:var(--el-text-color-secondary); font-size:11px; white-space:nowrap; }
 
 .dialog {
   .dialog-box {

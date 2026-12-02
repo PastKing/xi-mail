@@ -10,6 +10,7 @@ import r2Service from '../../src/service/r2-service';
 import queenSmtpService from '../../src/service/queen-smtp-service';
 import { Resend } from 'resend';
 import loginService from '../../src/service/login-service';
+import twoFactor from '../../src/service/two-factor-service';
 import userService from '../../src/service/user-service';
 import roleService from '../../src/service/role-service';
 import settingService from '../../src/service/setting-service';
@@ -385,6 +386,56 @@ describe.skipIf(!DatabaseSync)('Mailbox ownership and availability', () => {
 });
 
 describe.skipIf(!DatabaseSync)('Atomic login throttling and credential responses', () => {
+  const requestPublicToken = body => worker.fetch(new Request('https://local.test/api/public/genToken', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.10' }, body: JSON.stringify(body),
+  }), c.env, {});
+  const publicCredentials = () => ({ email: c.env.admin, password: 'fixture-password' });
+
+  it('requires a valid login Turnstile response before looking up credentials to issue a legacy token', async () => {
+    values.set(KvConst.LOGIN_VERIFICATION, '1');
+    settings.secretKey = 'fixture-turnstile-key';
+    const savedToken = 'fixture-existing-public-key';
+    values.set(KvConst.PUBLIC_KEY, savedToken);
+    const verify = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ success: true, action: 'register' }));
+
+    const response = await requestPublicToken(publicCredentials());
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect((await response.json()).code).toBe(428);
+    expect(verify).not.toHaveBeenCalled();
+    const invalid = await requestPublicToken({ ...publicCredentials(), token: 'fixture-wrong-action' });
+    expect((await invalid.json()).code).toBe(400);
+    expect(userService.selectByEmailIncludeDel).not.toHaveBeenCalled();
+    expect(values.get(KvConst.PUBLIC_KEY)).toBe(savedToken);
+  });
+
+  it('counts password failures across both entry points in rule-based mode', async () => {
+    values.set(KvConst.LOGIN_VERIFICATION, JSON.stringify({ loginVerify: 2, loginVerifyCount: 1 }));
+    vi.spyOn(cryptoUtils, 'verifyPassword').mockResolvedValue(false);
+    const rejected = await requestPublicToken(publicCredentials());
+    expect((await rejected.json()).code).toBe(501);
+    await expect(loginService.login(c, publicCredentials())).rejects.toMatchObject({ code: 428 });
+    const challenged = await requestPublicToken(publicCredentials());
+    expect((await challenged.json()).code).toBe(428);
+    expect(userService.selectByEmailIncludeDel).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])('issues the legacy token after required checks, with Turnstile enabled = %s', async enabled => {
+    values.set(KvConst.LOGIN_VERIFICATION, enabled ? '1' : '0');
+    const turnstile = vi.spyOn(turnstileService, 'verify').mockResolvedValue();
+    vi.mocked(userService.selectByEmailIncludeDel).mockResolvedValue({ ...currentUser, email: c.env.admin });
+    vi.spyOn(cryptoUtils, 'verifyPassword').mockResolvedValue(true);
+    vi.spyOn(userService, 'upgradePasswordHash').mockResolvedValue();
+    const factor = { user_id: currentUser.userId };
+    vi.spyOn(twoFactor, 'row').mockResolvedValue(factor);
+    const consume = vi.spyOn(twoFactor, 'consume').mockResolvedValue();
+    const response = await requestPublicToken({ ...publicCredentials(), code: '123456', ...(enabled ? { token: 'fixture-challenge' } : {}) });
+    const result = await response.json();
+    expect(result.code).toBe(200);
+    expect(values.get(KvConst.PUBLIC_KEY)).toBe(result.data.token);
+    expect(consume.mock.calls[0].slice(1)).toEqual([factor, '123456']);
+    if (enabled) expect(turnstile.mock.calls[0].slice(1)).toEqual(['fixture-challenge', 'login']);
+    else expect(turnstile).not.toHaveBeenCalled();
+  });
   it('protects the SPA and API responses and limits cross-origin access to configured clients', async () => {
     const env = {...c.env, CORS_ALLOWED_ORIGINS: 'https://frontend.example',
       assets: {fetch: async () => new Response('<!doctype html><title>Xi-Mail</title>', {headers: {'Content-Type': 'text/html'}})}};

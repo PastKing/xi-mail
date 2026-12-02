@@ -30,7 +30,7 @@ import subWorkerService from './sub-worker-service';
 import queenSmtpService from './queen-smtp-service';
 import sendflareService from './sendflare-service';
 import domainUtils from '../utils/domain-uitls';
-import { mailFilterConditions, personalMailConditions } from './mail-filter-service';
+import { hasAdminMailSearch, mailFilterConditions, personalMailConditions } from './mail-filter-service';
 import { ensureMailIndexes } from './mail-index-service';
 import starSchemaService from './star-schema-service';
 
@@ -795,64 +795,27 @@ const emailService = {
 	async allList(c, params) {
 		await ensureMailIndexes(c);
 
-		let { emailId, size, name, subject, accountEmail, userEmail, type, timeSort } = params;
+		const size = Math.min(50, Math.max(1, Math.floor(Number(params.size) || 20)));
+		const cursor = Number(params.emailId);
+		const ascending = Boolean(Number(params.timeSort));
+		const searching = hasAdminMailSearch(params);
+		const skipStats = Boolean(cursor) && (params.skipStats === '1' || params.skipStats === true);
+		const countFromPage = !cursor && searching;
+		const filters = mailFilterConditions(c, params);
+		if (!cursor && !searching) await subWorkerService.syncInBackground(c);
 
-		size = Math.min(50, Math.max(1, Math.floor(Number(size) || 20)));
-
-		emailId = Number(emailId);
-		timeSort = Number(timeSort);
-
-		if (size > 50) {
-			size = 50;
-		}
-
-		const skipStats = !!emailId && (params.skipStats === '1' || params.skipStats === true);
-		if (!emailId) {
-
-			await subWorkerService.syncInBackground(c);
-
-			if (timeSort) {
-				emailId = 0;
-			} else {
-				emailId = 9999999999;
-			}
-
-		}
-
-		const conditions = mailFilterConditions(c, params);
-
-		const countConditions = [...conditions];
-
-		if (timeSort) {
-			conditions.unshift(gt(email.emailId, emailId));
-		} else {
-			conditions.unshift(lt(email.emailId, emailId));
-		}
-
-		const query = orm(c).select({ ...emailBriefColumns, userEmail: user.email })
+		const db = orm(c);
+		const cursorFilter = cursor ? (ascending ? gt(email.emailId, cursor) : lt(email.emailId, cursor)) : undefined;
+		const countQuery = db.select({ total: count() }).from(email);
+		if (params.userEmail) countQuery.leftJoin(user, eq(email.userId, user.userId));
+		const listQuery = db.select({ ...emailBriefColumns, userEmail: user.email })
 			.from(email)
 			.leftJoin(user, eq(email.userId, user.userId))
-			.where(and(...conditions));
-
-		// 不按用户搜索时 count 无需 join user
-		const queryCount = userEmail
-			? orm(c).select({ total: count() })
-				.from(email)
-				.leftJoin(user, eq(email.userId, user.userId))
-				.where(and(...countConditions))
-			: orm(c).select({ total: count() })
-				.from(email)
-				.where(and(...countConditions));
-
-		if (timeSort) {
-			query.orderBy(asc(email.emailId));
-		} else {
-			query.orderBy(desc(email.emailId));
-		}
-
-		const listQuery = query.limit(size).all();
-		const totalQuery = skipStats ? Promise.resolve(null) : queryCount.get();
-		const latestEmailQuery = skipStats ? Promise.resolve(null) : orm(c).select({
+			.where(and(cursorFilter, ...filters))
+			.orderBy(ascending ? asc(email.emailId) : desc(email.emailId))
+			.limit(countFromPage ? size + 1 : size).all();
+		const totalQuery = skipStats || countFromPage ? null : countQuery.where(and(...filters)).get();
+		const latestEmailQuery = skipStats ? null : db.select({
 			emailId: email.emailId,
 			accountId: email.accountId,
 			userId: email.userId
@@ -863,19 +826,20 @@ const emailService = {
 			))
 			.orderBy(desc(email.emailId)).limit(1).get();
 
-		let [list, totalRow, latestEmail] = await Promise.all([listQuery, totalQuery, latestEmailQuery]);
-
-		await this.emailAddAtt(c, list);
-
-		if (!latestEmail && !skipStats) {
-			latestEmail = {
-				emailId: 0,
-				accountId: 0,
-				userId: 0,
-			}
+		const [list, totalRow, latest] = await Promise.all([listQuery, totalQuery, latestEmailQuery]);
+		let total = totalRow?.total ?? null;
+		if (countFromPage) {
+			// A short first page already contains every match, including an empty result.
+			if (list.length <= size) total = list.length;
+			else list.pop();
 		}
+		const [overflowTotal] = await Promise.all([
+			countFromPage && total === null ? countQuery.where(and(...filters)).get() : null,
+			this.emailAddAtt(c, list)
+		]);
+		const latestEmail = latest ?? (skipStats ? null : { emailId: 0, accountId: 0, userId: 0 });
 
-		return { list, total: totalRow?.total ?? null, latestEmail };
+		return { list, total: total ?? overflowTotal?.total ?? null, latestEmail };
 	},
 
 	async allEmailLatest(c, params) {
@@ -884,7 +848,7 @@ const emailService = {
 		const { emailId } = params;
 		const conditions = mailFilterConditions(c, { ...params, type: 'receive' });
 
-		await subWorkerService.syncAll(c);
+		if (!hasAdminMailSearch(params)) await subWorkerService.syncAll(c);
 
 		let list = await orm(c).select({...emailBriefColumns, userEmail: user.email}).from(email)
 			.leftJoin(user, eq(email.userId, user.userId))

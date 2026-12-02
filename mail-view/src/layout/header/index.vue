@@ -1,12 +1,13 @@
 <template>
-  <div class="header" :class="{ 'not-send': !hasPerm('email:send'), 'is-navigation-shell': !hasAsideNav }">
-    <div class="header-left">
+  <div class="header" :class="{ 'not-send': !hasPerm('email:send'), 'is-navigation-shell': !hasAsideNav, 'is-embedded': embedded }">
+    <div v-if="!embedded" class="header-left">
       <hanburger v-if="hasAsideNav" @click="changeAside" />
       <span class="breadcrumb-item">{{ $t(route.meta.title) }}</span>
     </div>
 
     <button v-perm="'email:send'" type="button" class="compose-btn" :aria-label="$t('composeMail')" :title="$t('composeMail')" @click="openSend">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15.8 3.2 1-1a2.2 2.2 0 0 1 3.1 0l1.9 1.9a2.2 2.2 0 0 1 0 3.1l-1 1-5-5Zm-1.4 1.4 5 5L8.6 20.4l-5.7 1.3 1.3-5.7L14.4 4.6Z" /></svg>
+      <Icon class="compose-icon" icon="mingcute:edit-2-line" width="18" height="18" aria-hidden="true" />
+      <span v-if="embedded" class="compose-label">{{ $t('composeMail') }}</span>
     </button>
 
     <div class="toolbar">
@@ -38,16 +39,17 @@
               <button type="button" class="avatar-shuffle" :aria-label="$t('avatarShuffle')" :title="$t('avatarShuffleHint')" @click.stop="shuffleAvatar"><Icon icon="mingcute:refresh-2-line" width="13" height="13" /></button>
             </div>
             <div class="panel-name">{{ userStore.user.name }}</div>
-            <el-tooltip :content="$t('clickToCopy')" placement="top" :show-after="200">
-              <div class="panel-id" v-if="userStore.user.displayId" @click="copyEmail(userStore.user.displayId)">
-                <Icon icon="mingcute:idcard-line" width="12" height="12" />
+            <el-tooltip v-if="userStore.user.displayId" :content="$t('displayId')" placement="top" popper-class="account-field-tooltip" :show-after="200" :enterable="false" :trigger-keys="[]">
+              <div class="panel-id" @click="copyEmail(userStore.user.displayId)">
                 {{ userStore.user.displayId }}
                 <Icon icon="mingcute:copy-2-line" width="11" height="11" class="panel-id-copy" />
               </div>
             </el-tooltip>
-            <div class="panel-email" @click="copyEmail(userStore.user.email)">
-              {{ userStore.user.email }}
-            </div>
+            <el-tooltip :content="$t('loginEmail')" placement="top" popper-class="account-field-tooltip" :show-after="200" :enterable="false" :trigger-keys="[]">
+              <div class="panel-email" @click="copyEmail(userStore.user.email)">
+                {{ userStore.user.email }}
+              </div>
+            </el-tooltip>
             <div class="panel-role">
               <el-tag size="small" effect="plain">{{ userStore.user.role.name }}</el-tag>
             </div>
@@ -93,32 +95,23 @@ import {useEmailStore} from '@/store/email.js';
 import {useAccountStore} from '@/store/account.js';
 import {useWriterStore} from '@/store/writer.js';
 import {useRoute} from "vue-router";
-import {computed, ref, watch} from "vue";
+import {computed, ref} from "vue";
 import UserAvatar from '@/components/UserAvatar.vue';
-import {avatarHash} from '@/utils/avatar.js';
+import {useAvatarPreference} from '@/composables/useAvatarPreference.js';
 import {useSettingStore} from "@/store/setting.js";
 import {hasPerm} from "@/perm/perm.js"
 import {useI18n} from "vue-i18n";
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import {useServerStore} from "@/store/server.js"
 
+defineProps({ embedded: { type: Boolean, default: false } })
+
 const {t} = useI18n();
 const route = useRoute();
 const settingStore = useSettingStore();
 const serverStore = useServerStore();
 const userStore = useUserStore();
-const avatarVariant = ref('');
-const avatarOwner = computed(() => `${serverStore.activeServerId || 'local'}:${userStore.user.displayId || userStore.user.userId || userStore.user.email || 'guest'}`);
-const avatarKey = computed(() => `xi-mail:avatar:${avatarHash(avatarOwner.value).toString(36)}`);
-const avatarSeed = computed(() => `${avatarOwner.value}:${avatarVariant.value}`);
-watch(avatarKey, key => {
-  try { avatarVariant.value = localStorage.getItem(key) || ''; } catch { avatarVariant.value = ''; }
-}, {immediate:true});
-function shuffleAvatar() {
-  const bytes = crypto.getRandomValues(new Uint32Array(2));
-  avatarVariant.value = [...bytes].map(value => value.toString(36)).join('-');
-  try { localStorage.setItem(avatarKey.value, avatarVariant.value); } catch {}
-}
+const { seed: avatarSeed, shuffle: shuffleAvatar } = useAvatarPreference();
 const uiStore = useUiStore();
 const logoutLoading = ref(false)
 const userInfoShow = ref(false)
@@ -278,6 +271,11 @@ function clickLogout() {
   padding-left: 18px;
 }
 
+.header.is-embedded {
+  padding: 0 12px 0 8px;
+  gap: 6px;
+}
+
 .header-left {
   display: flex;
   align-items: center;
@@ -313,8 +311,6 @@ function clickLogout() {
   transition: background-color 0.15s ease;
   flex-shrink: 0;
 
-  svg { width: 20px; height: 20px; fill: currentColor; }
-
   &:hover {
     background: var(--el-fill-color-light);
   }
@@ -331,6 +327,10 @@ function clickLogout() {
   gap: 4px;
   margin-left: auto;
 }
+
+.is-embedded .toolbar { gap: 2px; }
+
+.is-embedded .avatar-btn { margin-left: 2px; }
 
 .tool-btn {
   width: 36px;
@@ -454,24 +454,27 @@ function clickLogout() {
 }
 
 .panel-id {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-family: 'SF Mono', 'Fira Code', monospace;
-  font-size: 11px;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--regular-text-color);
-  letter-spacing: 0.3px;
   margin-top: 4px;
   margin-bottom: 2px;
   cursor: pointer;
   transition: color 0.15s ease;
 
-  .panel-id-copy { opacity: 0; transition: opacity 0.15s ease; }
+  .panel-id-copy { position: absolute; inset-inline-start: calc(100% + 5px); opacity: 0; transition: opacity 0.15s ease; }
 
   &:hover {
     color: var(--el-color-primary);
     .panel-id-copy { opacity: 1; }
   }
+}
+
+:global(.account-field-tooltip) {
+  pointer-events: none;
 }
 
 .panel-role {

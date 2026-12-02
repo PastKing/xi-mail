@@ -41,6 +41,7 @@ app.put('/setting/set', async (c) => {
 });
 
 app.get('/setting/query', async (c) => {
+	c.header('Cache-Control', 'no-store');
 	const setting = await settingService.get(c);
 	return c.json(result.ok(setting));
 });

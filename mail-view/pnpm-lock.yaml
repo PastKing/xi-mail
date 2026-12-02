@@ -26,6 +26,9 @@ importers:
       axios:
         specifier: ^1.7.8
         version: 1.11.0
+      beanheads-vue:
+        specifier: 1.2.1
+        version: 1.2.1
       compressorjs:
         specifier: ^1.2.1
         version: 1.2.1
@@ -1389,6 +1392,9 @@ packages:
 
   balanced-match@1.0.2:
     resolution: {integrity: sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==}
+
+  beanheads-vue@1.2.1:
+    resolution: {integrity: sha512-SCbIFB0oPvzUYiwA+joZ3c62VPZl76WLNTpEmpM2L/B7UhRLBsFzSIV9y5S+XDDkk4FkMAa14VGIrvcapbW5BQ==}
 
   binary-extensions@2.3.0:
     resolution: {integrity: sha512-Ceh+7ox5qe7LJuLHoY0feh3pHuUDHAcRUeyL2VYghZwfpkNIy/+8Ocg0a3UuSoYzavmylwuLWQOf3hl0jjMMIw==}
@@ -4339,6 +4345,12 @@ snapshots:
       - supports-color
 
   balanced-match@1.0.2: {}
+
+  beanheads-vue@1.2.1:
+    dependencies:
+      vue: 3.5.20
+    transitivePeerDependencies:
+      - typescript
 
   binary-extensions@2.3.0: {}
 

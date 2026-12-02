@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import mailLinkService, { MAIL_LINK_TTL } from '../../src/service/mail-link-service';
 import telegramService from '../../src/service/telegram-service';
+import { feishuSettings, notifyFeishu } from '../../src/service/feishu-service';
 import jwtUtils from '../../src/utils/jwt-utils';
 import { isSecureSecret } from '../../src/utils/secret-policy';
 import regKeyService from '../../src/service/reg-key-service';
@@ -62,6 +63,86 @@ beforeEach(() => {
   vi.spyOn(subWorkerService, 'syncAll').mockResolvedValue(undefined);
 });
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); db.close(); });
+
+describe('Feishu email notifications', () => {
+  const webhook = 'https://open.feishu.cn/open-apis/bot/v2/hook/' + ['00000000', '0000', '4000', '8000', '000000000000'].join('-');
+  const secret = 'fixture' + '-feishu-signing-key';
+  const mail = { subject: 'New message <at user_id="all">', sendEmail: 'from@example.test', toEmail: 'to@example.test', text: 'Sample body' };
+
+  it('signs enabled notifications, never exposing stored credentials in settings', async () => {
+    const remote = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ code: 0 }));
+    await settingService.set(c, { feishuConfig: { webhook, secret, enabled: false, includePreview: false } });
+    await notifyFeishu(c, mail);
+    expect(remote).not.toHaveBeenCalled();
+    await settingService.set(c, { feishuConfig: { webhook: '', secret: '', enabled: true, includePreview: false } });
+    expect(await feishuSettings(c)).toEqual({ enabled: true, configured: true, hasSecret: true, fromMode: 'show', showRecipient: true, includePreview: false, includeCode: false });
+    await notifyFeishu(c, mail);
+    const [[url, request]] = remote.mock.calls;
+    expect(url).toBe(webhook);
+    expect(request.redirect).toBe('manual');
+    const body = JSON.parse(request.body);
+    expect(Math.abs(Number(body.timestamp) - Math.floor(Date.now() / 1000))).toBeLessThanOrEqual(1);
+    expect(body.sign).toBe(createHmac('sha256', body.timestamp + '\n' + secret).digest('base64'));
+    expect(body.msg_type).toBe('interactive');
+    expect(body.card.header.title).toEqual({ tag: 'plain_text', content: 'New message ＜at user_id="all">' });
+    expect(body.card.elements.map(element => element.text.content)).toEqual(['发件人：from@example.test\n收件人：to@example.test']);
+
+    await settingService.set(c, { feishuConfig: { webhook: '', secret: '', enabled: true, includePreview: true } });
+    await notifyFeishu(c, mail);
+    expect(JSON.parse(remote.mock.lastCall[1].body).card.elements.slice(1)).toEqual([
+      { tag: 'hr' },
+      { tag: 'div', text: { tag: 'plain_text', content: 'Sample body' } },
+    ]);
+  });
+
+  it('uses the saved mail display choices and appends the recognized code as plain text', async () => {
+    records.set(KvConst.FEISHU_BOT, { webhook, secret, enabled: true, includePreview: false });
+    const remote = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ code: 0 }));
+    const update = { webhook: '', secret: '', enabled: true, fromMode: 'only-name', showRecipient: false, includePreview: true, includeCode: true };
+    await settingService.set(c, { feishuConfig: update });
+    await notifyFeishu(c, { ...mail, subject: 'Message', name: 'Sender', code: '001203' });
+    expect(JSON.parse(remote.mock.lastCall[1].body).card.elements.map(element => element.text?.content)).toEqual([
+      '发件人：Sender', undefined, 'Sample body', '验证码：001203',
+    ]);
+
+    await settingService.set(c, { feishuConfig: { ...update, fromMode: 'hide', includePreview: false } });
+    await notifyFeishu(c, { ...mail, subject: 'Message', name: 'Sender', code: '<at>' });
+    expect(JSON.parse(remote.mock.lastCall[1].body).card).toMatchObject({ header: { title: { content: 'Message' } }, elements: [] });
+    await expect(settingService.set(c, { feishuConfig: { ...update, includeCode: 'false' } })).rejects.toMatchObject({ code: 400 });
+  });
+
+  it('keeps readable paragraphs in a bounded preview and strips generated link clutter', async () => {
+    records.set(KvConst.FEISHU_BOT, { webhook, enabled: true, includePreview: true });
+    const remote = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ code: 0 }));
+    await notifyFeishu(c, { ...mail, text: [
+      'The offer ends tonight.', '',
+      'Example [[https://example.test](https://example.test)]',
+      '[Offer details](https://example.test/pricing) [[https://example.test/pricing](https://example.test/pricing)]', '',
+      'Unsubscribe [[https://example.test/unsubscribe](https://example.test/unsubscribe)]',
+    ].join('\n') });
+    expect(JSON.parse(remote.mock.lastCall[1].body).card.elements.at(-1).text.content)
+      .toBe('The offer ends tonight.\n\nExample\nOffer details');
+
+    await notifyFeishu(c, { ...mail, text: '', content: '<p>HTML-only message.</p>' });
+    expect(JSON.parse(remote.mock.lastCall[1].body).card.elements.at(-1).text.content).toBe('HTML-only message.');
+
+    await notifyFeishu(c, { ...mail, text: '📬'.repeat(1200) });
+    const requestBody = remote.mock.lastCall[1].body;
+    expect(JSON.parse(requestBody).card.elements.at(-1).text.content).toBe('📬'.repeat(599) + '…');
+    expect(Buffer.byteLength(requestBody)).toBeLessThan(20 * 1024);
+  });
+
+  it('rejects non-Feishu destinations and isolates HTTP-200 delivery errors', async () => {
+    const config = { webhook: 'https://example.test/bot', secret, enabled: true, includePreview: false };
+    await expect(settingService.set(c, { feishuConfig: config })).rejects.toMatchObject({ code: 400 });
+    expect(c.env.kv.put).not.toHaveBeenCalled();
+    await settingService.set(c, { feishuConfig: { ...config, webhook } });
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ code: 19021, msg: secret }));
+    await notifyFeishu(c, mail);
+    expect(errorLog).toHaveBeenCalledWith('飞书邮件推送失败', { status: 200, code: 19021 });
+  });
+});
 
 describe('Telegram mail capabilities', () => {
   const unassigned = { emailId: 3, userId: 0, accountId: 0, type: 0, status: 7, name: 'Sender', sendEmail: 'sender@example.test', toEmail: 'catchall@example.test', subject: 'Notification', text: 'Unassigned mail' };

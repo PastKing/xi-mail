@@ -4,6 +4,7 @@ const KvConst = {
 	WECOM: 'setting:wecom',
 	WEBSITE_SUBTITLE: 'website:subtitle',
 	TELEGRAM_VERIFICATION_CODE: 'telegram:verification-code',
+	FEISHU_BOT: 'feishu:bot',
 	LOGIN_VERIFICATION: 'login:verification-enabled',
 	MAIL_INDEXES_READY: 'schema:mail-indexes:v1',
 	ANALYSIS_INDEXES_READY: 'schema:analysis-indexes:v1',

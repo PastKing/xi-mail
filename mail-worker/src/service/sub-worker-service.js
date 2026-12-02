@@ -10,6 +10,7 @@ import userService from './user-service';
 import accountService from './account-service';
 import aiService from './ai-service';
 import telegramService from './telegram-service';
+import { notifyFeishu } from './feishu-service';
 import { managedSender, authenticatedSender, managedDomainList } from '../utils/sender-auth';
 import { matchSenderList, safeSenderName } from '../utils/sender-filter';
 
@@ -150,13 +151,12 @@ const subWorkerService = {
 
 		const { tgBotStatus, tgChatId, ruleType, ruleEmail } = settings;
 		if (ruleType === settingConst.ruleType.RULE && !(ruleEmail || '').split(',').includes(recipientTo)) return;
-		if (tgBotStatus === settingConst.tgBotStatus.OPEN && tgChatId) {
-			try {
-				await telegramService.sendEmailToBot(c, emailRow);
-			} catch (e) {
-				console.error('子 Worker 邮件转发 TG 失败:', e?.message);
-			}
-		}
+		await Promise.all([
+			notifyFeishu(c, emailRow),
+			tgBotStatus === settingConst.tgBotStatus.OPEN && tgChatId
+				? telegramService.sendEmailToBot(c, emailRow).catch(e => console.error('子 Worker 邮件转发 TG 失败:', e?.message))
+				: undefined,
+		]);
 	},
 
 	async fetchSince(sw, after) {
