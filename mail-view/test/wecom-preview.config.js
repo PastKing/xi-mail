@@ -9,8 +9,12 @@ onSettingsLoaded:fn=>fn(),onSettingsDirty:()=>{},isSaving:()=>false,change:()=>{
 `;
 const requests = `
 import {ElMessage} from 'element-plus';
-const fixture = window.wecomFixture = {config:{enabled:false,hasWebhook:false,webhookUrl:''},saved:[],tests:[],fail:false,delay:0};
-export async function wecomQuery(){return {...fixture.config};}
+const fixture = window.wecomFixture = {config:{enabled:false,hasWebhook:false,webhookUrl:''},queries:0,saved:[],tests:[],fail:false,delay:0,queryFailures:0};
+export async function wecomQuery(){
+fixture.queries++;
+if(fixture.queryFailures > 0){fixture.queryFailures--;throw new Error('mock query failure');}
+return {...fixture.config};
+}
 export async function testS3Connection(){throw new Error('S3 is unavailable in the WeCom preview');}
 export async function wecomSet(data){
 fixture.saved.push({...data});if(fixture.delay)await new Promise(resolve=>setTimeout(resolve,fixture.delay));
