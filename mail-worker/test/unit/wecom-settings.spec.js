@@ -37,7 +37,10 @@ it('enforces login, read permission, and separate save/test permissions', async 
 	expect((await (await request('query')).json()).code).toBe(403);
 	state.permissions = ['setting:query'];
 	const read = await request('query');
-	expect((await read.json()).data).toEqual({ enabled: false, hasWebhook: false, webhookUrl: '' });
+	expect((await read.json()).data).toEqual({
+		enabled: false, hasWebhook: false, webhookUrl: '',
+		fromMode: 'show', showRecipient: true, includePreview: true, includeCode: false,
+	});
 	expect(read.headers.get('cache-control')).toBe('no-store');
 	for (const [path, method] of [['set', 'PUT'], ['test', 'POST']]) {
 		expect((await (await request(path, method, { enabled: false })).json()).code).toBe(403);
@@ -45,7 +48,8 @@ it('enforces login, read permission, and separate save/test permissions', async 
 	expect(env.kv.put).not.toHaveBeenCalled();
 	state.permissions = ['setting:set'];
 	const savedUrl = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=fake-secret-1234567890';
-	expect((await (await request('set', 'PUT', { enabled: true, webhookUrl: savedUrl })).json()).code).toBe(200);
+	const options = { fromMode: 'only-name', showRecipient: false, includePreview: false, includeCode: true };
+	expect((await (await request('set', 'PUT', { enabled: true, webhookUrl: savedUrl, ...options })).json()).code).toBe(200);
 	const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ errcode: 0 }));
 	expect((await (await request('test', 'POST', {})).json()).code).toBe(200);
 	expect(fetchMock).toHaveBeenCalledOnce();
@@ -55,7 +59,7 @@ it('enforces login, read permission, and separate save/test permissions', async 
 	expect(JSON.stringify(failedTest)).not.toContain('fake-secret-1234567890');
 	state.permissions = ['setting:query'];
 	const body = await (await request('query')).json();
-	expect(body.data).toEqual({ enabled: true, hasWebhook: true, webhookUrl: savedUrl });
+	expect(body.data).toEqual({ enabled: true, hasWebhook: true, webhookUrl: savedUrl, ...options });
 	expect(body.data.webhookUrl).toBe(savedUrl);
 });
 

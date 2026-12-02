@@ -1,6 +1,8 @@
 const en = {
     wecomBot: 'WeCom bot',
-    wecomDesc: 'Push new mail to a WeCom group, including sender, recipient, subject, time and body. Long messages are split automatically and follow the forwarding rules below.',
+    wecomDesc: 'Push new mail according to the forwarding rules below. Choose whether to include the sender, recipient, body and verification code. Long messages are split automatically.',
+    wecomIncludeCode: 'Include verification code',
+    wecomCodeHint: 'Show detected verification codes on a separate line.',
     wecomWebhook: 'Bot webhook URL',
     wecomWebhookPlaceholder: 'Paste your WeCom group bot webhook URL',
     wecomKeepWebhook: 'Configured; leave blank to keep the saved URL',

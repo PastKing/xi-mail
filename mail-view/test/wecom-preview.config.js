@@ -15,7 +15,7 @@ export async function testS3Connection(){throw new Error('S3 is unavailable in t
 export async function wecomSet(data){
 fixture.saved.push({...data});if(fixture.delay)await new Promise(resolve=>setTimeout(resolve,fixture.delay));
 if(fixture.fail){ElMessage.error('模拟保存失败');throw new Error('mock failure');}
-fixture.config={enabled:data.enabled,hasWebhook:fixture.config.hasWebhook||!!data.webhookUrl,
+fixture.config={...fixture.config,...data,hasWebhook:fixture.config.hasWebhook||!!data.webhookUrl,
 webhookUrl:data.webhookUrl||fixture.config.webhookUrl};
 }
 export async function wecomTest(data){

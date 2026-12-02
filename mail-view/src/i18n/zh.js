@@ -1,6 +1,8 @@
 const zh = {
     wecomBot: '企业微信机器人',
-    wecomDesc: '新邮件推送到企业微信群，包含发件人、收件人、主题、时间和正文。长正文自动分段，遵循下方转发规则。',
+    wecomDesc: '按下方转发规则推送新邮件。可配置发件人、收件人、正文和验证码的显示，长正文自动分段。',
+    wecomIncludeCode: '推送验证码',
+    wecomCodeHint: '开启后，通知会单独显示已识别的验证码。',
     wecomWebhook: '机器人 Webhook 地址',
     wecomWebhookPlaceholder: '粘贴企业微信群机器人的 Webhook 地址',
     wecomKeepWebhook: '已配置，留空保留原地址',

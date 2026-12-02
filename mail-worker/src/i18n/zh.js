@@ -1,5 +1,6 @@
 const zh = {
 	wecomInvalidWebhook: '企业微信机器人地址无效，请粘贴完整的 Webhook 地址（机器人密钥不能是截断片段）',
+	wecomInvalidContentSettings: '企业微信推送内容设置无效',
 	wecomWebhookRequired: '请先填写企业微信机器人 Webhook 地址',
 	wecomSendFailed: '企业微信推送失败，请检查机器人地址、机器人状态和发送频率后重试',
 	wecomSendFailedDetails: '企业微信推送失败（错误码 {{code}}）：{{reason}}',

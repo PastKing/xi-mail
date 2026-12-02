@@ -5,6 +5,7 @@ import wecomService, { buildMessages } from '../../src/service/wecom-service';
 const url = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=fake-test-key-1234567890';
 const mail = { name: '测试发件人', sendEmail: 'sender@example.net', toEmail: 'inbox@example.net',
 	subject: '测试主题', createTime: '2026-10-30 08:00:00', text: '你好，世界！📬' };
+const contentDefaults = { fromMode: 'show', showRecipient: true, includePreview: true, includeCode: false };
 let c, saved, fetchMock;
 beforeEach(() => {
 	saved = null;
@@ -17,14 +18,14 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-it('defaults off, hides the secret, preserves it when toggling, and requires a URL to enable', async () => {
-	expect(await wecomService.get(c)).toEqual({ enabled: false, hasWebhook: false, webhookUrl: '' });
+it('defaults off, preserves the URL when toggling, and requires a URL to enable', async () => {
+	expect(await wecomService.get(c)).toEqual({ enabled: false, hasWebhook: false, webhookUrl: '', ...contentDefaults });
 	await expect(wecomService.set(c, { enabled: true })).rejects.toThrow('wecomWebhookRequired');
 	expect(c.env.kv.put).not.toHaveBeenCalled();
 	await wecomService.set(c, { enabled: true, webhookUrl: ` ${url} ` });
-	expect(await wecomService.get(c)).toEqual({ enabled: true, hasWebhook: true, webhookUrl: url });
+	expect(await wecomService.get(c)).toEqual({ enabled: true, hasWebhook: true, webhookUrl: url, ...contentDefaults });
 	await wecomService.set(c, { enabled: false, webhookUrl: '' });
-	expect(saved).toEqual({ enabled: false, webhookUrl: url });
+	expect(saved).toEqual({ enabled: false, webhookUrl: url, ...contentDefaults });
 	await wecomService.sendEmail(c, mail);
 	expect(fetchMock).not.toHaveBeenCalled();
 });
@@ -49,6 +50,21 @@ it('rejects untrusted URLs and malformed values before writing or fetching', asy
 	expect(fetchMock).not.toHaveBeenCalled();
 });
 
+it('preserves stored content options on a partial save and rejects invalid values', async () => {
+	saved = { enabled: false, webhookUrl: url };
+	expect(await wecomService.get(c)).toMatchObject(contentDefaults);
+	await wecomService.set(c, { enabled: true, fromMode: 'hide', showRecipient: false, includePreview: false, includeCode: true });
+	await wecomService.set(c, { enabled: false });
+	const expected = { enabled: false, webhookUrl: url, fromMode: 'hide', showRecipient: false, includePreview: false, includeCode: true };
+	expect(saved).toEqual(expected);
+	c.env.kv.put.mockClear();
+	for (const fields of [{ fromMode: 'invalid' }, { showRecipient: 'false' }, { includePreview: 1 }, { includeCode: null }]) {
+		await expect(wecomService.set(c, { enabled: true, ...fields })).rejects.toThrow('wecomInvalidContentSettings');
+	}
+	expect(c.env.kv.put).not.toHaveBeenCalled();
+	expect(saved).toEqual(expected);
+});
+
 it('uses plain text first, handles HTML-only or empty mail, and keeps UTF-8 chunks complete and within budget', () => {
 	expect(buildMessages({ ...mail, content: '<p>ignore this HTML</p>' })[0]).toContain(mail.text);
 	const html = buildMessages({ ...mail, text: '', content: '<style>secret</style><p>你好 &amp; 世界</p><a href="https://example.net/confirm"><script>hidden()</script>确认链接</a><img alt="测试图片"><script>hidden()</script>' }).join('');
@@ -66,6 +82,28 @@ it('uses plain text first, handles HTML-only or empty mail, and keeps UTF-8 chun
 		expect(message).toContain('收件人｜inbox@example.net');
 	}
 	expect(messages.map(message => message.split('邮件正文\n\n')[1]).join('')).toBe(body.trim());
+});
+
+it('sends the saved selection and keeps recognized codes visible when the subject is truncated', async () => {
+	saved = { enabled: true, webhookUrl: url, fromMode: 'only-name', showRecipient: false, includePreview: false, includeCode: true };
+	await wecomService.sendEmail(c, { ...mail, subject: mail.subject.repeat(400), code: 'Ab1234' });
+	expect(fetchMock).toHaveBeenCalledOnce();
+	const message = JSON.parse(fetchMock.mock.calls[0][1].body).text.content;
+	expect(message).toContain(`发件人｜${mail.name}`);
+	expect(message).toContain(`主　题｜${mail.subject}`);
+	expect(message).toContain('验证码｜Ab1234');
+	for (const hidden of [mail.sendEmail, mail.toEmail, mail.text, '邮件正文']) {
+		expect(message).not.toContain(hidden);
+	}
+	const [hiddenSender] = buildMessages({ ...mail, code: '<bad>' }, { fromMode: 'hide', includeCode: true });
+	expect(hiddenSender).not.toContain('发件人｜');
+	expect(hiddenSender).not.toContain('验证码｜');
+	expect(hiddenSender).toContain(mail.toEmail);
+	expect(hiddenSender).toContain(mail.text);
+	const [defaultMessage] = buildMessages({ ...mail, code: 'Ab1234' });
+	expect(defaultMessage).toContain(`收件人｜${mail.toEmail}`);
+	expect(defaultMessage).toContain(`时　间｜${mail.createTime}`);
+	expect(defaultMessage).not.toContain('验证码｜');
 });
 
 it('tests draft or saved URLs without saving or enabling, and sends mail segments in order', async () => {

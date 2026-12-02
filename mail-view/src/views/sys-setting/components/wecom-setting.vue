@@ -28,6 +28,31 @@
       </label>
       <p class="wecom-hint">{{ $t(config.hasWebhook ? 'wecomConfigured' : 'wecomSetupHint') }}</p>
       <p class="wecom-hint">{{ $t('wecomTestHint') }}</p>
+      <div class="wecom-option">
+        <span>{{ $t('from') }}</span>
+        <el-select v-model="content.fromMode" :aria-label="$t('from')" :disabled="busy" popper-class="sys-setting-popper">
+          <el-option :label="$t('show')" value="show"/>
+          <el-option :label="$t('hide')" value="hide"/>
+          <el-option :label="$t('onlyName')" value="only-name"/>
+        </el-select>
+      </div>
+      <div v-for="{ field, label } in displayFields" :key="field" class="wecom-option">
+        <span>{{ $t(label) }}</span>
+        <el-select v-model="content[field]" :aria-label="$t(label)" :disabled="busy" popper-class="sys-setting-popper">
+          <el-option :label="$t('show')" :value="true"/>
+          <el-option :label="$t('hide')" :value="false"/>
+        </el-select>
+      </div>
+      <div class="wecom-option">
+        <span class="wecom-option-label">
+          <span>{{ $t('wecomIncludeCode') }}</span>
+          <el-tooltip :content="$t('wecomCodeHint')">
+            <Icon class="warning" icon="mingcute:information-line" width="16" height="16" tabindex="0"
+                  :aria-label="$t('wecomCodeHint')"/>
+          </el-tooltip>
+        </span>
+        <el-switch v-model="content.includeCode" :aria-label="$t('wecomIncludeCode')" :disabled="busy"/>
+      </div>
     </form>
     <template #footer>
       <div class="dialog-footer wecom-footer">
@@ -51,9 +76,13 @@ import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { wecomQuery, wecomSet, wecomTest } from '@/request/setting.js'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const formId = useId()
 const config = reactive({ enabled: false, hasWebhook: false })
+const contentDefaults = { fromMode: 'show', showRecipient: true, includePreview: true, includeCode: false }
+const content = reactive({ ...contentDefaults })
+const displayFields = [{ field: 'showRecipient', label: 'recipient' }, { field: 'includePreview', label: 'emailText' }]
+const optionWidth = computed(() => locale.value === 'en' ? '120px' : '100px')
 const loaded = ref(false)
 const loading = ref(false)
 const visible = ref(false)
@@ -86,6 +115,9 @@ async function open() {
     await load()
     enabled.value = config.enabled
     webhookUrl.value = config.webhookUrl || ''
+    for (const key of Object.keys(contentDefaults)) {
+      content[key] = config[key] ?? contentDefaults[key]
+    }
     visible.value = true
   } catch {
     // The request client displays API failures.
@@ -103,8 +135,9 @@ async function save() {
   saving.value = true
   try {
     const url = webhookUrl.value.trim()
-    await wecomSet({ enabled: enabled.value, ...(url ? { webhookUrl: url } : {}) })
+    await wecomSet({ enabled: enabled.value, ...content, ...(url ? { webhookUrl: url } : {}) })
     Object.assign(config, {
+      ...content,
       enabled: enabled.value,
       hasWebhook: config.hasWebhook || !!url,
       webhookUrl: url || config.webhookUrl,
@@ -138,6 +171,25 @@ async function test() {
   font-size: 13px;
   line-height: 1.6;
   color: var(--el-text-color-secondary);
+}
+
+.wecom-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: var(--settings-control-font-size, 14px);
+  line-height: 1.5;
+  color: var(--el-text-color-regular);
+
+  .el-select { width: v-bind(optionWidth); }
+  .el-switch { flex-shrink: 0; }
+}
+
+.wecom-option-label {
+  display: inline-flex;
+  align-items: center;
 }
 
 .wecom-footer {

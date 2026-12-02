@@ -6,6 +6,8 @@ import { parseHTML } from 'linkedom';
 
 const MAX_BYTES = 1900;
 const encoder = new TextEncoder();
+const fromModes = ['show', 'hide', 'only-name'];
+const contentDefaults = { fromMode: 'show', showRecipient: true, includePreview: true, includeCode: false };
 
 function validateWebhook(value) {
 	try {
@@ -42,9 +44,30 @@ function splitByBytes(text, maxBytes) {
 	return chunks;
 }
 
-export function buildMessages(email) {
+export function buildMessages(email, {
+	fromMode = contentDefaults.fromMode,
+	showRecipient = contentDefaults.showRecipient,
+	includePreview = contentDefaults.includePreview,
+	includeCode = contentDefaults.includeCode,
+} = contentDefaults) {
+	const sender = email.name && email.sendEmail ? `${email.name} <${email.sendEmail}>` : email.name || email.sendEmail;
+	const metadata = [
+		fromMode === 'show' && `发件人｜${sender || '未知发件人'}`,
+		fromMode === 'only-name' && email.name && `发件人｜${email.name}`,
+		showRecipient && `收件人｜${email.toEmail || '未知收件人'}`,
+		`主　题｜${email.subject || '无主题'}`,
+		email.createTime && `时　间｜${email.createTime}`,
+	].filter(Boolean).join('\n');
+	const codeLine = includeCode && typeof email.code === 'string' && /^[A-Za-z0-9]{4,12}$/.test(email.code)
+		? `\n验证码｜${email.code}` : '';
+	const header = splitByBytes(metadata, 900)[0];
+	const summary = `${header}${header.length < metadata.length ? '…' : ''}${codeLine}`;
+	const prefix = '📬 新邮件';
+	if (!includePreview) return [`${prefix}\n${summary}`];
+
+	const text = emailUtils.formatText(email.text);
 	let html = email.content || '';
-	if (!emailUtils.formatText(email.text) && html) {
+	if (!text && html) {
 		const { document } = parseHTML(html);
 		document.querySelectorAll('style, script, title').forEach(element => element.remove());
 		document.querySelectorAll('a[href]').forEach(link => {
@@ -57,19 +80,8 @@ export function buildMessages(email) {
 		});
 		html = document.toString();
 	}
-	const body = emailUtils.formatText(email.text)
-		|| emailUtils.htmlToText(html) || '[邮件正文为空，请在邮箱中查看原邮件]';
-	const sender = email.name ? `${email.name} <${email.sendEmail || ''}>` : email.sendEmail;
-	const metadata = [
-		`发件人｜${sender || '未知发件人'}`,
-		`收件人｜${email.toEmail || '未知收件人'}`,
-		`主　题｜${email.subject || '无主题'}`,
-		email.createTime ? `时　间｜${email.createTime}` : '',
-	].filter(Boolean).join('\n');
-	// Keep a fixed budget even when sender names or subjects are unusually long.
-	const header = splitByBytes(metadata, 900)[0];
-	const details = `${header}${header.length < metadata.length ? '…' : ''}\n────────────\n邮件正文\n\n`;
-	const prefix = '📬 新邮件';
+	const body = text || emailUtils.htmlToText(html) || '[邮件正文为空，请在邮箱中查看原邮件]';
+	const details = `${summary}\n────────────\n邮件正文\n\n`;
 	const chunks = splitByBytes(body, MAX_BYTES - encoder.encode(`${prefix}（第 9999999999/9999999999 段）\n${details}`).length);
 	return chunks.map((chunk, index) =>
 		`${prefix}${chunks.length > 1 ? `（第 ${index + 1}/${chunks.length} 段）` : ''}\n${details}${chunk}`);
@@ -113,15 +125,17 @@ async function send(webhookUrl, messages) {
 
 const wecomService = {
 	async query(c) {
-		return await c.env.kv.get(KvConst.WECOM, { type: 'json' }) || { enabled: false, webhookUrl: '' };
+		const saved = await c.env.kv.get(KvConst.WECOM, { type: 'json' });
+		return { enabled: false, webhookUrl: '', ...contentDefaults, ...saved };
 	},
 
 	async get(c) {
-		const config = await this.query(c);
+		const { enabled, webhookUrl, fromMode, showRecipient, includePreview, includeCode } = await this.query(c);
 		return {
-			enabled: config.enabled === true,
-			hasWebhook: !!config.webhookUrl,
-			webhookUrl: config.webhookUrl || '',
+			enabled: enabled === true,
+			hasWebhook: !!webhookUrl,
+			webhookUrl: webhookUrl || '',
+			fromMode, showRecipient, includePreview, includeCode,
 		};
 	},
 
@@ -131,10 +145,18 @@ const wecomService = {
 			throw new BizError(t('wecomInvalidWebhook'));
 		}
 		const saved = await this.query(c);
+		const { fromMode = saved.fromMode, showRecipient = saved.showRecipient,
+			includePreview = saved.includePreview, includeCode = saved.includeCode } = params;
+		if (!fromModes.includes(fromMode) || typeof showRecipient !== 'boolean'
+			|| typeof includePreview !== 'boolean' || typeof includeCode !== 'boolean') {
+			throw new BizError(t('wecomInvalidContentSettings'));
+		}
 		const webhookUrl = params.webhookUrl?.trim()
 			? validateWebhook(params.webhookUrl) : saved.webhookUrl || '';
 		if (params.enabled && !webhookUrl) throw new BizError(t('wecomWebhookRequired'));
-		await c.env.kv.put(KvConst.WECOM, JSON.stringify({ enabled: params.enabled, webhookUrl }));
+		await c.env.kv.put(KvConst.WECOM, JSON.stringify({
+			enabled: params.enabled, webhookUrl, fromMode, showRecipient, includePreview, includeCode,
+		}));
 	},
 
 	async test(c, params) {
@@ -152,7 +174,7 @@ const wecomService = {
 		try {
 			const config = await this.query(c);
 			if (!config.enabled || !config.webhookUrl) return;
-			await send(config.webhookUrl, buildMessages(email));
+			await send(config.webhookUrl, buildMessages(email, config));
 		} catch {
 			console.error('WeCom email notification failed');
 		}
