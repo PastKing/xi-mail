@@ -5,12 +5,13 @@ import {ref} from 'vue';
 const setting = ref({hasAi:false,aiCode:0,aiModels:[],aiCodeFilter:'',r2Domain:'',storageType:'r2',
 tgBotStatus:1,forwardStatus:1,ruleType:0,registerVerify:1,addEmailVerify:1,notice:1});
 export function useSysSetting(){return {setting,settingLoading:ref(false),clearS3Loading:ref(false),
-onSettingsLoaded:fn=>fn(),change:()=>{},beforeChange:()=>true,editSetting:async()=>true};}
+onSettingsLoaded:fn=>fn(),onSettingsDirty:()=>{},isSaving:()=>false,change:()=>{},beforeChange:()=>true,editSetting:async()=>true};}
 `;
 const requests = `
 import {ElMessage} from 'element-plus';
 const fixture = window.wecomFixture = {config:{enabled:false,hasWebhook:false,webhookUrl:''},saved:[],tests:[],fail:false,delay:0};
 export async function wecomQuery(){return {...fixture.config};}
+export async function testS3Connection(){throw new Error('S3 is unavailable in the WeCom preview');}
 export async function wecomSet(data){
 fixture.saved.push({...data});if(fixture.delay)await new Promise(resolve=>setTimeout(resolve,fixture.delay));
 if(fixture.fail){ElMessage.error('模拟保存失败');throw new Error('mock failure');}

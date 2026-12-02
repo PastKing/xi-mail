@@ -3,43 +3,56 @@
     <div><span>{{ $t('wecomBot') }}</span></div>
     <div class="forward">
       <span>{{ loaded ? $t(config.enabled ? 'enabled' : 'disabled') : '—' }}</span>
-      <el-button class="opt-button" size="small" type="primary" :loading="loading"
-                 :aria-label="$t('wecomBot')" @click="open">
-        <Icon icon="mingcute:settings-3-line" width="18" height="18"/>
-      </el-button>
+      <el-button class="settings-action" :loading="loading"
+                 :aria-label="`${$t('manage')} ${$t('wecomBot')}`" @click="open">{{ $t('manage') }}</el-button>
     </div>
   </div>
 
-  <el-dialog v-model="visible" class="sys-setting-dialog wecom-dialog" :title="$t('wecomBot')"
-             width="500px" :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy"
+  <el-dialog v-model="visible" class="sys-setting-dialog forward-dialog"
+             :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy"
              @closed="webhookUrl = ''">
-    <form class="wecom-form" @submit.prevent="save">
-      <p>{{ $t('wecomDesc') }}</p>
-      <label for="wecom-webhook">{{ $t('wecomWebhook') }}</label>
-      <el-input id="wecom-webhook" v-model="webhookUrl" type="text"
-                autocomplete="off" :disabled="busy" :maxlength="500"
-                :placeholder="$t('wecomWebhookPlaceholder')"/>
-      <p class="wecom-hint">{{ $t(config.hasWebhook ? 'wecomConfigured' : 'wecomSetupHint') }}</p>
-      <el-switch v-model="enabled" :disabled="busy" :aria-label="$t('wecomBot')"
-                 :active-text="$t('enable')" :inactive-text="$t('disable')"/>
-      <p class="wecom-hint">{{ $t('wecomTestHint') }}</p>
-      <div class="wecom-actions">
-        <el-button :loading="testing" :disabled="saving || (!webhookUrl.trim() && !config.hasWebhook)"
-                   @click="test">{{ $t('wecomTest') }}</el-button>
-        <el-button type="primary" native-type="submit" :loading="saving" :disabled="testing">{{ $t('save') }}</el-button>
+    <template #header="{ titleId, titleClass }">
+      <div class="forward-head">
+        <span :id="titleId" :class="titleClass" class="forward-set-title">{{ $t('wecomBot') }}</span>
+        <el-tooltip effect="dark" :content="$t('wecomDesc')">
+          <Icon class="warning" icon="mingcute:information-line" width="18" height="18" tabindex="0"
+                :aria-label="$t('wecomDesc')"/>
+        </el-tooltip>
       </div>
+    </template>
+    <form :id="formId" class="forward-set-body" @submit.prevent="save">
+      <label class="bot-credential-field" :for="`${formId}-webhook`">
+        <span>{{ $t('wecomWebhook') }}</span>
+        <el-input :id="`${formId}-webhook`" v-model="webhookUrl" type="text" autocomplete="off" :disabled="busy"
+                  :maxlength="500" :placeholder="$t('wecomWebhookPlaceholder')"/>
+      </label>
+      <p class="wecom-hint">{{ $t(config.hasWebhook ? 'wecomConfigured' : 'wecomSetupHint') }}</p>
+      <p class="wecom-hint">{{ $t('wecomTestHint') }}</p>
     </form>
+    <template #footer>
+      <div class="dialog-footer wecom-footer">
+        <el-switch v-model="enabled" :disabled="busy" :aria-label="$t('wecomBot')"
+                   :active-text="$t('enable')" :inactive-text="$t('disable')"/>
+        <div class="wecom-actions">
+          <el-button :loading="testing" :disabled="saving || (!webhookUrl.trim() && !config.hasWebhook)"
+                     @click="test">{{ $t('wecomTest') }}</el-button>
+          <el-button type="primary" native-type="submit" :form="formId"
+                     :loading="saving" :disabled="testing">{{ $t('save') }}</el-button>
+        </div>
+      </div>
+    </template>
   </el-dialog>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, useId } from 'vue'
 import { Icon } from '@iconify/vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { wecomQuery, wecomSet, wecomTest } from '@/request/setting.js'
 
 const { t } = useI18n()
+const formId = useId()
 const config = reactive({ enabled: false, hasWebhook: false })
 const loaded = ref(false)
 const loading = ref(false)
@@ -120,26 +133,25 @@ async function test() {
 </script>
 
 <style scoped lang="scss">
-.wecom-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-
-  p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
-  .wecom-hint { font-size: 13px; color: var(--el-text-color-secondary); }
+.wecom-hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
 }
+
+.wecom-footer {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 .wecom-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
+  margin-left: auto;
 
   .el-button { margin: 0; }
-}
-</style>
-
-<style lang="scss">
-.el-dialog.wecom-dialog {
-  max-width: calc(100% - 32px);
 }
 </style>

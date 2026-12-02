@@ -17,7 +17,7 @@ const locale = new URLSearchParams(location.search).get('lang') || 'zh';
 createApp({ render: () => h('main', { class: 'sys-setting' }, [
   h('h1', locale === 'en' ? 'Integration preview' : '集成设置'),
   h('p', locale === 'en' ? 'Local mock only. No real notifications.' : '本地模拟：仅使用假地址，不发送真实通知。'),
-  h(Integration),
+  h(Integration, { settingsArea: 'forward' }),
 ]) }).use(ElementPlus).use(createI18n({ legacy: false, locale, messages: { zh, en } })).mount('#app');
 </script>
 <style>

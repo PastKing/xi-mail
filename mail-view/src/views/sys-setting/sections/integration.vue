@@ -934,15 +934,8 @@ function saveNoticePopup() {
 }
 
 .forward-set-body {
-  display: flex;
-  flex-direction: column;
-
   .el-switch {
     align-self: end;
-  }
-
-  > *:nth-child(-n+2) {
-    margin-bottom: 15px;
   }
 
   .tg-msg-label {
@@ -974,35 +967,6 @@ function saveNoticePopup() {
       width: v-bind(tgMsgLabelWidth);
     }
   }
-}
-
-.forward-head {
-  display: flex;
-  align-items: center;
-
-  .forward-set-title {
-    top: 1px;
-    padding-right: 5px;
-    position: relative;
-    font-size: 16px;
-    font-weight: bold;
-  }
-}
-
-:deep(.forward-dialog.el-dialog) {
-  width: 500px !important;
-
-  @media (max-width: 540px) {
-    width: calc(100% - 40px) !important;
-    margin-right: 20px !important;
-    margin-left: 20px !important;
-  }
-}
-
-.bot-credential-field {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
 }
 
 .ai-code-desc {

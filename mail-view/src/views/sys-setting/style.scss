@@ -407,6 +407,44 @@
   }
 }
 
+.forward-dialog.el-dialog {
+  width: 500px !important;
+
+  @media (max-width: 540px) {
+    width: calc(100% - 40px) !important;
+    margin-right: 20px !important;
+    margin-left: 20px !important;
+  }
+
+  .forward-head {
+    display: flex;
+    align-items: center;
+
+    .forward-set-title {
+      top: 1px;
+      padding-right: 5px;
+      position: relative;
+      font-size: 16px;
+      font-weight: bold;
+    }
+  }
+
+  .forward-set-body {
+    display: flex;
+    flex-direction: column;
+
+    > *:nth-child(-n+2) {
+      margin-bottom: 15px;
+    }
+  }
+
+  .bot-credential-field {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+}
+
 .sending-services-dialog.el-dialog {
   width: min(740px, calc(100% - 32px));
   margin-top: min(8dvh, 64px);
