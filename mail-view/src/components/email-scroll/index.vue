@@ -11,7 +11,7 @@
       <div class="header-left" :style="'padding-left:' + actionLeft">
 
         <slot name="first"></slot>
-        <div class="header-tools">
+        <div class="header-tools page-action-strip">
         <slot name="tools"></slot>
         <el-tooltip :content="$t('refresh')" placement="top">
           <button type="button" class="xi-icon-button reload" :aria-label="$t('refresh')" @click="refresh"><Icon icon="mingcute:refresh-2-line" width="18" height="18" /></button>
@@ -1518,7 +1518,7 @@ function loadData() {
   }
 }
 
-.header-tools { display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.header-tools { display: inline-flex; align-items: center; gap: var(--mobile-toolbar-gap, 12px); flex-shrink: 0; }
 .mail-overflow { display: none; }
 @media (max-width: 767px) {
   .admin-mail-toolbar .mail-overflow { display: inline-flex; }

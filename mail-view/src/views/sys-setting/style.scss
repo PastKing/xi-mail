@@ -77,6 +77,9 @@
 .sys-setting .settings-entry { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:44px; padding:9px 2px; border:0; background:transparent; color:var(--el-text-color-regular); text-align:left; cursor:pointer; font:inherit; }
 .sys-setting .settings-entry > span { min-width:0; }
 .sys-setting .settings-entry strong { display:block; font-size:13px; font-weight:500; }
+.settings-release-hint { display:inline-flex; align-items:center; gap:5px; max-width:100%; margin-inline-start:8px; padding:4px 9px; border:1px solid var(--el-color-primary-light-7); border-radius:6px; background:var(--el-color-primary-light-9); color:var(--el-color-primary); font-size:12px; line-height:1.35; font-weight:600; vertical-align:middle; white-space:normal; }
+.settings-release-hint svg { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.settings-release-hint.is-ahead { border-color:var(--el-color-warning-light-5); background:var(--el-color-warning-light-9); color:var(--el-color-warning-dark-2); }
 .sys-setting .settings-entry small { display:block; margin-top:2px; color:var(--el-text-color-secondary); font-size:12px; }
 .sys-setting .settings-entry > svg { flex-shrink:0; color:var(--el-text-color-placeholder); }
 .sys-setting .settings-entry-arrow.expanded { transform:rotate(90deg); }

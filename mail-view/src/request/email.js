@@ -30,6 +30,7 @@ export async function ensureEmailContent(email) {
     email.text = data.text
     email.attachmentUrls = data.attachmentUrls || {}
     email.attachmentUrlsExpireAt = data.attachmentUrlsExpireAt || Date.now()+300000
+    email.attachmentsPurged = !!data.attachmentsPurged
     email.contentFull = true
     return email
 }

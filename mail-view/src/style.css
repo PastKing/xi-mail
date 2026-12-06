@@ -318,6 +318,25 @@ html[data-theme-to="light"]::view-transition-old(root) {
 .xi-icon-button:focus-visible { outline: 2px solid var(--el-color-primary-light-5); outline-offset: 1px; }
 .xi-icon-button.is-active { color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
 .mail-filter-popover { max-width: calc(100vw - 24px); box-sizing: border-box; }
+@media (max-width: 767px) {
+  .page-action-strip {
+    --mobile-toolbar-gap: 0px;
+    --mobile-action-size: 30px;
+  }
+  .page-action-strip :is(.xi-icon-button, .mail-tool-button) {
+    position: relative;
+    margin-block: 5px;
+  }
+  /* Keep the touch target taller than the square hover and focus surface. */
+  .page-action-strip :is(.xi-icon-button, .mail-tool-button)::after {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
+}
 @media (max-width: 767px), (pointer: coarse) {
-  .xi-icon-button { width: 36px; height: 36px; }
+  .xi-icon-button {
+    width: var(--mobile-action-size, 36px);
+    height: var(--mobile-action-size, 36px);
+  }
 }

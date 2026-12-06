@@ -24,7 +24,10 @@
               <div class="settings-group-header"><span class="settings-group-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><template v-if="group.id === 'site'"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></template><template v-else-if="group.id === 'mail'"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></template><template v-else-if="group.id === 'security'"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></template><template v-else><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></template></svg></span><div><h2>{{ $t(group.label) }}</h2><p>{{ $t(group.description) }}</p></div></div>
               <div v-for="item in group.items" :key="item.key" class="settings-group-item" :data-setting-key="item.key" :data-expanded="layout === 'single' && openKeys.has(item.key)">
                 <button type="button" class="settings-entry" :aria-expanded="layout === 'single' ? openKeys.has(item.key) : undefined" @click="openItem(item)">
-                  <span><strong>{{ $t(item.title) }}</strong><small>{{ $t(item.description) }}</small></span>
+                  <span>
+                    <strong>{{ $t(item.title) }}<span v-if="item.id === 'about' && releaseStatus.kind" class="settings-release-hint" :class="'is-' + releaseStatus.kind"><svg viewBox="0 0 16 16" aria-hidden="true"><path v-if="releaseStatus.kind === 'ahead'" d="M8 1.5 15 14H1L8 1.5Z"/><path v-else d="M8 2v8m0 0 3-3m-3 3L5 7m-3 4v3h12v-3"/></svg>{{ $t(releaseStatus.kind === 'update' ? 'availableRelease' : releaseStatus.kind === 'ahead' ? 'currentAheadRelease' : 'releaseCurrent', {version: releaseStatus.version, current: currentVersion}) }}</span></strong>
+                    <small>{{ $t(item.description) }}</small>
+                  </span>
                   <svg class="settings-entry-arrow" :class="{expanded:layout === 'single' && openKeys.has(item.key)}" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
                 </button>
                 <div v-if="layout === 'single' && mountedKeys.has(item.key)" v-show="openKeys.has(item.key)" class="settings-entry-content" :class="{'hide-repeated-title':item.id === 'security' || (['website','registration'].includes(item.id) && !item.find)}"><component :is="sectionComponents[item.id]" v-bind="componentProps(item)" /></div>
@@ -49,8 +52,10 @@ import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter} from "vue-
 import loading from "@/components/loading/index.vue";
 import {useServerStore} from "@/store/server.js";
 import {useSysSetting} from "./use-sys-setting.js";
+import {releaseStatus, checkReleaseUpdate} from './release-update.js';
+import {SYS_SETTING_VERSION} from './use-sys-setting.js';
 import SettingsSearch from './components/settings-search.vue';
-import {SETTINGS_SEARCH_KEYS} from '@/config/settings-search.js';
+import {ATTACHMENT_LIMIT_KEYS, SETTINGS_SEARCH_KEYS} from '@/config/settings-search.js';
 import {useI18n} from 'vue-i18n';
 
 defineOptions({
@@ -68,6 +73,9 @@ const layoutKey = 'xi-mail:system-settings-layout'
 let savedLayout = 'overview'
 try { if (localStorage.getItem(layoutKey) === 'single') savedLayout = 'single' } catch {}
 const layout = ref(savedLayout)
+const currentVersion = SYS_SETTING_VERSION
+watch(() => isOverview.value || layout.value === 'single' || route.name === 'sys-setting-about',
+  visible => { if (visible) checkReleaseUpdate() }, {immediate:true})
 const openKeys = ref(new Set()), mountedKeys = ref(new Set())
 // Load section code with this settings route, without mounting hidden forms or
 // triggering their API requests. First expansion needs no extra chunk round trip.
@@ -111,13 +119,13 @@ const activeItem = computed(() => {
   if (route.name === 'sys-setting-security') {
     if (['senderDomainBlacklist','emailKeywordBlacklist'].includes(anchor)) anchor = 'senderDomainBlacklist'
     else if (['autoBan','banMessage','globalToken'].includes(anchor)) anchor = 'autoBan'
-    else if (['syncDelete','autoCleanEmail','newEmailNotify'].includes(anchor)) anchor = 'autoCleanEmail'
+    else if (['syncDelete','autoCleanEmail','cleanupTitle','attachmentCleanDays','newEmailNotify'].includes(anchor)) anchor = 'autoCleanEmail'
   }
   if (route.name === 'sys-setting-integration') {
     if (['tgBot','feishuBot','otherEmail','forwardingRules'].includes(anchor)) anchor = 'forwardingRules'
     else if (['signUpVerification','loginVerification','addEmailVerification'].includes(anchor)) anchor = 'signUpVerification'
     else if (['noticeTitle','noticePopup','popUp'].includes(anchor)) anchor = 'noticePopup'
-    else if (['workersAi','aiModel','aiCodeEnable','s3Configuration','storageType'].includes(anchor)) anchor = 's3Configuration'
+    else if (['workersAi','aiModel','aiCodeEnable','s3Configuration','storageType',...ATTACHMENT_LIMIT_KEYS].includes(anchor)) anchor = 's3Configuration'
   }
   return items.find(item=>item.find && item.find === anchor) || items.find(item=>!item.find) || items[0] || null
 })
