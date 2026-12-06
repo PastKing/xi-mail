@@ -96,6 +96,7 @@
             </div>
           </div>
         </div>
+        <AttachmentLimits />
       </div>
     </div>
 
@@ -411,6 +412,8 @@
 </template>
 
 <script setup>
+import AttachmentLimits from './AttachmentLimits.vue'
+import {ATTACHMENT_LIMIT_KEYS} from '@/config/settings-search.js'
 import {computed, defineOptions, reactive, ref, watch} from "vue";
 import {Icon} from "@iconify/vue";
 import {useI18n} from "vue-i18n";
@@ -434,7 +437,7 @@ const sectionArea = computed(() => {
   if (['tgBot','feishuBot','otherEmail','forwardingRules'].includes(key)) return 'forward'
   if (['signUpVerification','loginVerification','addEmailVerification'].includes(key)) return 'verify'
   if (['noticeTitle','noticePopup','popUp'].includes(key)) return 'notice'
-  if (['workersAi','aiModel','aiCodeEnable','s3Configuration','storageType'].includes(key)) return 'storage'
+  if (['workersAi','aiModel','aiCodeEnable','s3Configuration','storageType',...ATTACHMENT_LIMIT_KEYS].includes(key)) return 'storage'
   return 'all'
 })
 const inArea = area => sectionArea.value === 'all' || sectionArea.value === area

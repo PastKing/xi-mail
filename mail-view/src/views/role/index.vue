@@ -1,6 +1,6 @@
 <template>
   <div class="perm-box">
-    <div class="header-actions">
+    <div class="header-actions page-action-strip">
       <el-tooltip :content="$t('addItem')" placement="bottom" :trigger-keys="[]"><button type="button" class="xi-icon-button" :aria-label="$t('addItem')" @click="openAddRole"><Icon icon="mingcute:add-line" width="18" height="18" /></button></el-tooltip>
       <el-tooltip :content="$t('refresh')" placement="bottom" :trigger-keys="[]"><button type="button" class="xi-icon-button" :aria-label="$t('refresh')" @click="refresh"><Icon icon="mingcute:refresh-2-line" width="18" height="18" /></button></el-tooltip>
     </div>
@@ -568,7 +568,7 @@ window.onresize = () => {
   padding: 10px 16px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--mobile-toolbar-gap, 12px);
   border-bottom: 1px solid var(--el-border-color-lighter);
   font-size: 18px;
 

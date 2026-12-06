@@ -30,7 +30,7 @@ beforeEach(() => {
  send_email TEXT DEFAULT 'sender@example.org',subject TEXT DEFAULT 'Code',code TEXT DEFAULT '123456',
  create_time TEXT DEFAULT CURRENT_TIMESTAMP,type INTEGER DEFAULT 0,is_del INTEGER DEFAULT 0,content TEXT DEFAULT 'PRIVATE BODY',text TEXT DEFAULT 'Preview text');
  CREATE TABLE attachments(att_id INTEGER PRIMARY KEY,email_id INTEGER,account_id INTEGER,user_id INTEGER,
- key TEXT,filename TEXT,size INTEGER,mime_type TEXT,content_id TEXT,type INTEGER DEFAULT 0);
+ key TEXT,filename TEXT,size INTEGER,mime_type TEXT,content_id TEXT,type INTEGER DEFAULT 0,status TEXT DEFAULT '0');
  INSERT INTO user(user_id,email) VALUES(1,'owner@example.com'),(2,'other@example.com');
  INSERT INTO account(account_id,user_id,email) VALUES(10,1,'box@example.com'),(20,2,'other@example.com');
  INSERT INTO email(email_id,account_id,user_id) VALUES(1,10,1);`);

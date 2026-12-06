@@ -60,18 +60,7 @@
           <el-switch @change="change('syncDelete')" :before-change="beforeChange" :active-value="0" :inactive-value="1"
                      v-model="setting.syncDelete"/>
         </div>
-        <div class="setting-item">
-          <div>
-            <span>{{ $t('autoCleanEmail') }}</span>
-            <el-tooltip effect="dark" :content="$t('autoCleanEmailDesc')">
-              <Icon class="warning" icon="mingcute:information-line" width="18" height="18"/>
-            </el-tooltip>
-          </div>
-          <div class="auto-ban-right">
-            <el-input-number class="settings-number-input" controls-position="right" v-model="setting.autoCleanDays" :aria-label="$t('autoCleanEmail')" @change="change('autoCleanDays')" :min="0" :max="3650" :step="1" />
-            <span class="ban-unit">{{ $t('day') }}</span>
-          </div>
-        </div>
+        <CleanupPolicyEditor />
         <div class="settings-inline-field">
           <div class="settings-inline-heading"><span>{{ $t('autoCleanExclude') }}</span></div>
           <p>{{ $t('autoCleanExcludeHint') }}</p>
@@ -162,6 +151,7 @@ import {useI18n} from "vue-i18n";
 import {generateGlobalToken, getGlobalToken, setGlobalTokenEnabled} from "@/request/setting.js";
 import {useSysSetting} from "../use-sys-setting.js";
 import {useRoute} from 'vue-router';
+import CleanupPolicyEditor from './CleanupPolicyEditor.vue';
 import RuleListEditor from '@/components/RuleListEditor.vue';
 
 defineOptions({
@@ -176,7 +166,7 @@ const sectionArea = computed(() => {
   const key = route.query.find
   if (['senderDomainBlacklist','emailKeywordBlacklist'].includes(key)) return 'filter'
   if (['autoBan','banMessage','globalToken'].includes(key)) return 'accounts'
-  if (['syncDelete','autoCleanEmail','newEmailNotify'].includes(key)) return 'retention'
+  if (['syncDelete','autoCleanEmail','cleanupTitle','attachmentCleanDays','newEmailNotify'].includes(key)) return 'retention'
   return 'all'
 })
 const inArea = area => sectionArea.value === 'all' || sectionArea.value === area
@@ -199,7 +189,6 @@ const globalToken = ref('')
 const globalTokenEnabled = ref(false)
 const globalTokenVisible = ref(false)
 const globalTokenGenerating = ref(false)
-
 /** Settings store the lists as a comma separated string on legacy rows. */
 function toList(value) {
   return Array.isArray(value) ? [...value] : (value || '').split(',').filter(Boolean)

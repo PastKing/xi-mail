@@ -10,6 +10,7 @@ import securityRateLimit from './service/security-rate-limit-service';
 import mailShare from './service/mail-share-service';
 import twoFactor from './service/two-factor-service';
 import { secureResponse } from './security/response-headers';
+import { readLoadingStyle } from './service/loading-style';
 
 const SUB_SYNC_CRON = '* * * * *';
 export default {
@@ -32,8 +33,20 @@ export default {
 		 }
 
 		if (env.assets) {
-			const response = await env.assets.fetch(req);
-			return secureResponse(response, url, response.headers.get('Content-Type')?.startsWith('text/html'));
+			let response = await env.assets.fetch(req);
+			const html = response.headers.get('Content-Type')?.startsWith('text/html');
+			if (html && req.method === 'GET' && response.status === 200 && typeof HTMLRewriter === 'function') {
+				const style = await readLoadingStyle(env).catch(() => 'orbit');
+				response = new HTMLRewriter().on('html', {
+					element(element) { element.setAttribute('data-loader', style); }
+				}).transform(response);
+				const headers = new Headers(response.headers);
+				headers.set('Cache-Control', 'no-store');
+				headers.delete('etag');
+				headers.delete('content-length');
+				response = new Response(response.body, {status: response.status, headers});
+			}
+			return secureResponse(response, url, html);
 		}
 		return secureResponse(new Response('Xi-Mail API is running. Frontend is deployed separately.', {
 			status: 200, headers: { 'Content-Type': 'text/plain' }

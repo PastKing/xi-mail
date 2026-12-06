@@ -17,6 +17,9 @@ import webhookConfig from './resend-webhook-config-service';
 import sendflareService from './sendflare-service';
 import translationService from './translation-service';
 import { feishuSettings, saveFeishuSettings } from './feishu-service';
+import {readLoadingStyle, saveLoadingStyle} from './loading-style';
+import attachmentPolicyService from './attachment-policy-service';
+import {readCleanupPolicy,saveCleanupPolicy} from './cleanup-policy';
 import {ensureStorageColumns,normalizeStoragePrefix,normalizeR2Domain,validateS3Config,objectProxyBase} from './storage-config-service';
 
 const SEND_PROVIDERS = ['resend', 'queensmtp', 'sendflare', 'cloudflare'];
@@ -178,12 +181,15 @@ const settingService = {
 
 	async get(c, showSiteKey = false) {
 
-		const [settings, recordList, tgMsgCode, loginPolicy, feishuConfig] = await Promise.all([
+		const [settings, recordList, tgMsgCode, loginPolicy, feishuConfig, loadingStyle, attachmentPolicy, attachmentUsage] = await Promise.all([
 			this.query(c),
 			verifyRecordService.selectListByIP(c),
 			this.telegramCodeEnabled(c),
 			this.loginVerificationPolicy(c),
-			feishuSettings(c)
+			feishuSettings(c),
+			readLoadingStyle(c.env),
+			attachmentPolicyService.get(c),
+			attachmentPolicyService.usage(c)
 		]);
 		const { tgBotToken, ...settingRow } = settings;
 		settingRow.hasTgBotToken = Boolean(tgBotToken);
@@ -232,10 +238,24 @@ const settingService = {
 		settingRow.objectProxyBase=objectProxyBase(c,settingRow);
 		if(!settingRow.attachmentStorage||settingRow.attachmentStorage==='auto')settingRow.attachmentStorage=settingRow.storageType;
 
-		return {...settingRow, tgMsgCode, feishuConfig, ...loginPolicy, loginVerification: loginPolicy.loginVerify === 0};
+		const cleanupPolicy = await readCleanupPolicy(c, settingRow.autoCleanDays, attachmentPolicy.attachmentCleanDays);
+		return {...settingRow, tgMsgCode, feishuConfig, loadingStyle, cleanupPolicy, attachmentPolicy: {...attachmentPolicy, ...attachmentUsage}, ...loginPolicy, loginVerification: loginPolicy.loginVerify === 0};
 	},
 
 	async set(c, params) {
+		if (Object.hasOwn(params, 'cleanupPolicy')) {
+			if (Object.keys(params).length !== 1) throw BizError.translated('cleanupPolicyInvalid', 400);
+			return saveCleanupPolicy(c, params.cleanupPolicy);
+		}
+		if (Object.hasOwn(params, 'attachmentPolicy')) {
+			if (Object.keys(params).length !== 1) throw BizError.translated('attachmentPolicySaveSeparate', 400);
+			await attachmentPolicyService.save(c, params.attachmentPolicy);
+			return;
+		}
+		if (Object.hasOwn(params, 'loadingStyle')) {
+			if (Object.keys(params).length !== 1) throw BizError.translated('loadingStyleSaveSeparate', 400);
+			return saveLoadingStyle(c.env, params.loadingStyle);
+		}
 		if (Object.hasOwn(params, 'feishuConfig')) {
 			// Save the credentials independently from ordinary site settings.
 			if (Object.keys(params).length !== 1) throw new BizError('请单独保存飞书机器人配置', 400);
@@ -438,8 +458,8 @@ const settingService = {
 
 	// Anonymous clients receive only fields needed to render login and registration.
 	async websiteConfig(c) {
-		const [settingRow, {loginVerify}] = await Promise.all([this.query(c), this.loginVerificationPolicy(c)]);
-		return {...this.loginConfig(settingRow), loginVerify, loginVerification: loginVerify === 0};
+		const [settingRow, {loginVerify}, loadingStyle] = await Promise.all([this.query(c), this.loginVerificationPolicy(c), readLoadingStyle(c.env)]);
+		return {...this.loginConfig(settingRow), loadingStyle, loginVerify, loginVerification: loginVerify === 0};
 	},
 
 	loginConfig(settingRow) {
@@ -467,9 +487,10 @@ const settingService = {
 	// Session-authenticated client configuration. Keep public login copy and
 	// ordinary mailbox UI settings separate from the anonymous bootstrap.
 	async clientConfig(c) {
-		const row = await this.query(c);
+		const [row, loadingStyle] = await Promise.all([this.query(c), readLoadingStyle(c.env)]);
 		return {
 			...this.loginConfig(row),
+			loadingStyle,
 			manyEmail: row.manyEmail,
 			addEmail: row.addEmail,
 			autoRefresh: row.autoRefresh,

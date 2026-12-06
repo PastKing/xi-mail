@@ -1,6 +1,6 @@
 <template>
   <div class="box">
-    <div class="header-actions">
+    <div class="header-actions page-action-strip">
       <el-tooltip :content="$t('messageBack')" :trigger-keys="[]">
         <button type="button" class="xi-icon-button" :aria-label="$t('messageBack')" @click="handleBack"><Icon icon="mingcute:left-line" width="18" height="18"/></button>
       </el-tooltip>
@@ -52,6 +52,7 @@
             <el-alert v-if="email.status === 3" :closable="false" :title="toMessage(email.message)" class="email-msg" type="error" show-icon />
             <el-alert v-if="email.status === 4" :closable="false" :title="$t('complained')" class="email-msg" type="warning" show-icon />
             <el-alert v-if="email.status === 5" :closable="false" :title="$t('delayed')" class="email-msg" type="warning" show-icon />
+            <el-alert v-if="email.attachmentsPurged" :closable="false" :title="$t('attachmentPurgedNotice')" class="email-msg" type="info" show-icon />
           </div>
           <el-scrollbar class="htm-scrollbar" :class="email.attList.length === 0 ? 'bottom-distance' : ''">
             <MailTranslation :open="showTranslation" :email-id="email.emailId" :format-html="formatImage" @close="showTranslation=false">
@@ -293,7 +294,7 @@ const handleDelete = () => {
   padding: 10px 16px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--mobile-toolbar-gap, 12px);
   flex-shrink: 0;
   border-bottom: 1px solid var(--el-border-color-lighter);
   font-size: 18px;

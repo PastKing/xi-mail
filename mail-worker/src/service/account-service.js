@@ -13,6 +13,7 @@ import roleService from './role-service';
 import { t } from '../i18n/i18n';
 import verifyRecordService from './verify-record-service';
 import securityRateLimit from './security-rate-limit-service';
+import { folderAccounts } from './account-folder-service';
 
 const accountService = {
 
@@ -152,7 +153,8 @@ const accountService = {
 	},
 
 	async list(c, params, userId) {
-		const rows = await this.selectList(c, params, userId);
+		const rows = params.folderId == null || Number(params.folderId) < 0 ? await this.selectList(c, params, userId)
+			: await folderAccounts(c.env.db, userId, params);
 		const sendable = await this.sendableChecker(c, userId);
 		return rows.map(row => ({ ...row, canSend: sendable(row.email) }));
 	},

@@ -1,4 +1,5 @@
 import zh from '../../../mail-view/src/i18n/zh';
+import {apiErrorSources} from '../i18n/api-errors';
 import {normalizeLanguageCode} from '../const/translation-languages';
 import catalogService from './language-catalog-service';
 import provider from './translation-provider';
@@ -12,7 +13,7 @@ const CONFIG = 'translation:config';
 const PACK = 'translation:pack:';
 const generating = new Map();
 const publicCopyJobs = new WeakMap();
-const sourceEntries = Object.entries(zh).filter(([,text]) => typeof text === 'string');
+const sourceEntries = Object.entries({...zh, ...apiErrorSources}).filter(([,text]) => typeof text === 'string');
 const sources = Object.fromEntries(sourceEntries);
 let revision;
 async function version() {

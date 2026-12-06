@@ -19,7 +19,7 @@ const telegramService = {
 
 			if (emailRow.content) {
 				const setting = await settingService.query(c);
-				const rows=(await c.env.db.prepare('SELECT key FROM attachments WHERE email_id=? AND user_id=? AND account_id=?').bind(emailRow.emailId,emailRow.userId,emailRow.accountId).all()).results;
+				const rows=(await c.env.db.prepare("SELECT key FROM attachments WHERE email_id=? AND user_id=? AND account_id=? AND COALESCE(status,'0')='0'").bind(emailRow.emailId,emailRow.userId,emailRow.accountId).all()).results;
 				const urls=Object.fromEntries(rows.map(({key})=>[key,new URL(c.req.url).origin+'/api/telegram/attachment/'+token+'?key='+encodeURIComponent(key)]));
 				return emailHtmlTemplate(rewriteAttachmentImages(emailRow.content || '',urls), objectProxyBase(c,setting)||setting.r2Domain)
 			} else {

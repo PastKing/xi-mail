@@ -116,23 +116,25 @@ const mailShare = {
    ${mailJoins} WHERE s.token_hash=? AND ${active} AND ${mailScope} AND e.email_id=?`)
    .bind(digest, Date.now(), Number(emailId)).first();
   if (!message) throw invalid();
+  const purged=await c.env.db.prepare(`SELECT COUNT(*) AS total ${mailJoins} JOIN attachments att ON att.email_id=e.email_id AND att.account_id=e.account_id AND att.user_id=e.user_id WHERE s.token_hash=? AND ${active} AND ${mailScope} AND e.email_id=? AND COALESCE(att.status,'0')='purged'`)
+   .bind(digest, Date.now(), Number(emailId)).first();
   const attachments = (await c.env.db.prepare(`SELECT att.att_id AS attId,att.filename,att.size,att.mime_type AS mimeType,
    att.content_id AS contentId,att.type,att.key
    ${mailJoins} JOIN attachments att ON att.email_id=e.email_id AND att.account_id=e.account_id AND att.user_id=e.user_id
-   WHERE s.token_hash=? AND ${active} AND ${mailScope} AND e.email_id=? ORDER BY att.att_id`)
+   WHERE s.token_hash=? AND ${active} AND ${mailScope} AND e.email_id=? AND COALESCE(att.status,'0')='0' ORDER BY att.att_id`)
    .bind(digest, Date.now(), Number(emailId)).all()).results;
   for (const att of attachments) {
    // Do not publish permanent storage URLs for embedded images through the temporary share.
    message.content = (message.content || '').split('{{domain}}' + att.key).join('cid:share-' + att.attId);
   }
-  return { ...message, attachments: attachments.map(({ key, contentId, type, ...att }) => ({ ...att, inline: !!contentId || type === 1 })) };
+  return { ...message, attachmentsPurged:Number(purged?.total||0)>0, attachments: attachments.map(({ key, contentId, type, ...att }) => ({ ...att, inline: !!contentId || type === 1 })) };
  },
  async attachment(c, { token, emailId, attId }) {
   const { digest } = await this.authorize(c, token);
   if (!id(emailId) || !id(attId)) throw invalid();
   const att = await c.env.db.prepare(`SELECT att.key,att.filename ${mailJoins}
    JOIN attachments att ON att.email_id=e.email_id AND att.account_id=e.account_id AND att.user_id=e.user_id
-   WHERE s.token_hash=? AND ${active} AND ${mailScope} AND e.email_id=? AND att.att_id=?`)
+   WHERE s.token_hash=? AND ${active} AND ${mailScope} AND e.email_id=? AND att.att_id=? AND COALESCE(att.status,'0')='0'`)
    .bind(digest, Date.now(), Number(emailId), Number(attId)).first();
   if (!att) throw invalid();
   const response = await r2Service.toObjResp(c, att.key);

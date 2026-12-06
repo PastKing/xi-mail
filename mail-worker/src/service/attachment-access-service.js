@@ -55,21 +55,22 @@ const attachmentAccess = {
     if (!isObjectKey(key) || !key.startsWith('attachments/')) return null;
     const all=await this.canReadAll(c,userId);
     if (all===null) return null;
-    const clauses=['a.key=?','a.user_id=e.user_id','a.account_id=e.account_id'];
+    const clauses=["COALESCE(a.status,'0')='0'",'a.key=?','a.user_id=e.user_id','a.account_id=e.account_id'];
     const params=[key];
     if (!all) { clauses.push('e.user_id=?','e.is_del=0','mailbox.user_id=e.user_id','mailbox.is_del=0'); params.push(userId); }
     if (scope) { clauses.push('e.email_id=?','e.user_id=?'); params.push(scope.emailId,scope.ownerId); }
     return c.env.db.prepare(`SELECT a.key,e.email_id AS emailId,e.user_id AS ownerId FROM attachments a JOIN email e ON e.email_id=a.email_id LEFT JOIN account mailbox ON mailbox.account_id=e.account_id WHERE ${clauses.join(' AND ')} LIMIT 1`).bind(...params).first();
   },
   async prepare(c,message,userId) {
-    const rows=(await c.env.db.prepare('SELECT a.key FROM attachments a JOIN email e ON e.email_id=a.email_id AND a.user_id=e.user_id AND a.account_id=e.account_id WHERE e.email_id=? AND e.user_id=?').bind(message.emailId,message.userId).all()).results;
+    const rows=(await c.env.db.prepare("SELECT a.key FROM attachments a JOIN email e ON e.email_id=a.email_id AND a.user_id=e.user_id AND a.account_id=e.account_id WHERE e.email_id=? AND e.user_id=? AND COALESCE(a.status,'0')='0'").bind(message.emailId,message.userId).all()).results;
+    const purged=await c.env.db.prepare("SELECT COUNT(*) AS total FROM attachments WHERE email_id=? AND user_id=? AND COALESCE(status,'0')='purged'").bind(message.emailId,message.userId).first();
     const urls={};
     for (const {key} of rows) {
       if (!isObjectKey(key) || !key.startsWith('attachments/') || urls[key]) continue;
       const ticket=await signAttachment(c,{key,userId,ownerId:message.userId,emailId:message.emailId,sid:c.get('token')});
       urls[key]=new URL(c.req.url).origin+'/api/attachment/view?access='+ticket;
     }
-    return {attachmentUrls:urls, attachmentUrlsExpireAt:Date.now()+TTL*1000};
+    return {attachmentUrls:urls, attachmentUrlsExpireAt:Date.now()+TTL*1000, attachmentsPurged:Number(purged?.total||0)>0};
   },
 };
 

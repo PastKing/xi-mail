@@ -54,9 +54,9 @@ beforeEach(() => {
   for (let id = 1; id <= 5; id++) insert('email', { email_id: id, user_id: id === 5 ? 3 : 2, account_id: 1, type: id === 4 ? 1 : 0, status: id === 3 ? 6 : id === 4 ? 3 : 0,
     is_del: 0, unread: id === 2 ? 1 : 0, code: [1, 2, 3].includes(id) ? '123456' : '', send_email: id === 5 ? 'elsewhere@example.org' : 'sender@example.org',
     to_email: 'alias@example.com', subject: id === 5 ? 'Other mail' : 'Test mail', name: 'Sender', create_time: id === 2 ? '2026-11-03 09:00:00' : '2026-11-01 09:00:00' });
-  insert('attachments', { att_id: 1, email_id: 1, type: 0, content_id: null });
-  insert('attachments', { att_id: 2, email_id: 1, type: 0, content_id: null });
-  insert('attachments', { att_id: 3, email_id: 2, type: 1, content_id: 'inline-image' });
+  insert('attachments', { status: '0', att_id: 1, email_id: 1, type: 0, content_id: null });
+  insert('attachments', { status: '0', att_id: 2, email_id: 1, type: 0, content_id: null });
+  insert('attachments', { status: '0', att_id: 3, email_id: 2, type: 1, content_id: 'inline-image' });
 });
 afterEach(() => { vi.restoreAllMocks(); sql.close(); });
 const users = params => userService.list(c, { num: 1, size: 15, status: -1, ...params });

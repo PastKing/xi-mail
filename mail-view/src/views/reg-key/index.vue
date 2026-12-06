@@ -1,6 +1,6 @@
 <template>
   <div class="reg-key">
-    <div class="header-actions">
+    <div class="header-actions page-action-strip">
       <el-tooltip :content="$t('addItem')" placement="top">
         <button type="button" class="xi-icon-button" :aria-label="$t('addItem')" @click="openAdd"><Icon icon="mingcute:add-line" width="18" height="18" /></button>
       </el-tooltip>
@@ -599,7 +599,7 @@ function disabledExpiry(date) { return dayjs(date).format('YYYY-MM-DD') < dayjs(
 .header-actions {
   padding: 10px 16px;
   display: flex;
-  gap: 12px;
+  gap: 12px var(--mobile-toolbar-gap, 12px);
   flex-wrap: wrap;
   align-items: center;
   border-bottom: 1px solid var(--el-border-color-lighter);
@@ -607,6 +607,12 @@ function disabledExpiry(date) { return dayjs(date).format('YYYY-MM-DD') < dayjs(
 
   .search-input {
     width: min(200px, calc(100vw - 140px));
+  }
+
+  @media (max-width: 767px) {
+    flex-wrap: nowrap;
+    .search { flex: 0 1 200px; min-width: 6em; }
+    .search-input { width: 100%; }
   }
 
   .search {

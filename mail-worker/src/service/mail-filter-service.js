@@ -51,7 +51,7 @@ export function mailFilterConditions(c, params) {
   if (unread !== null) conditions.push(eq(email.unread, unread));
   if (code !== null) conditions.push(code ? sql`coalesce(trim(${email.code}), '') <> ''` : sql`coalesce(trim(${email.code}), '') = ''`);
   if (attachments !== null) {
-    const attached = orm(c).select({ one: sql`1` }).from(att).where(and(eq(att.emailId, email.emailId), eq(att.type, attConst.type.ATT), isNull(att.contentId)));
+    const attached = orm(c).select({ one: sql`1` }).from(att).where(and(eq(att.emailId, email.emailId), eq(att.type, attConst.type.ATT), eq(att.status, '0'), isNull(att.contentId)));
     conditions.push(attachments ? exists(attached) : notExists(attached));
   }
   if (params.startTime) conditions.push(gte(email.createTime, date(params.startTime)));
