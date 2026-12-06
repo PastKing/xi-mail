@@ -8,7 +8,7 @@ import {isObjectKey} from '../utils/object-key-policy';
 app.get('/telegram/attachment/:token', async c=>{
 	const message=await mailLinkService.read(c,c.req.param('token'),true);
 	const key=c.req.query('key');
-	if (!message || !isObjectKey(key) || !key.startsWith('attachments/') || !await c.env.db.prepare('SELECT 1 FROM attachments WHERE email_id=? AND user_id=? AND account_id=? AND key=? LIMIT 1').bind(message.emailId,message.userId,message.accountId,key).first()) return new Response('Not Found',{status:404,headers:{'Cache-Control':'no-store'}});
+	if (!message || !isObjectKey(key) || !key.startsWith('attachments/') || !await c.env.db.prepare("SELECT 1 FROM attachments WHERE email_id=? AND user_id=? AND account_id=? AND key=? AND COALESCE(status,'0')='0' LIMIT 1").bind(message.emailId,message.userId,message.accountId,key).first()) return new Response('Not Found',{status:404,headers:{'Cache-Control':'no-store'}});
 	const response=await r2Service.toObjResp(c,key);
 	response.headers.set('Cache-Control','no-store');
 	return response;

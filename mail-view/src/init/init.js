@@ -10,6 +10,7 @@ import i18n from "@/i18n/index.js";
 import {watch} from 'vue';
 import {activateLanguage} from '@/i18n/language.js';
 import {initialLanguage} from '@/i18n/preference.js';
+import {applyLoadingStyle} from '@/config/loading-styles.js';
 
 export async function init() {
     document.title = '\u200B'
@@ -84,6 +85,7 @@ export async function init() {
         }
     }
 
+    if (setting) applyLoadingStyle(setting.loadingStyle);
     const requested=initialLanguage({account:accountLanguage,stored:storedLanguage,
         browser:navigator.languages?.length?navigator.languages:[navigator.language],
         supported:settingStore.settings.translation?.languages||[{id:'zh',serviceId:'zh-Hans'}]});

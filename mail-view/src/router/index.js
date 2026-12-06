@@ -1,3 +1,4 @@
+import {ATTACHMENT_LIMIT_KEYS} from '@/config/settings-search.js'
 import {createRouter, createWebHistory} from 'vue-router'
 import NProgress from 'nprogress';
 import {useUiStore} from "@/store/ui.js";
@@ -110,6 +111,11 @@ let timer
 let first = true
 
 router.beforeEach((to, from, next) => {
+
+    if (to.name === 'sys-setting-security' && ['attachmentPolicy','attachmentPolicyTitle',...ATTACHMENT_LIMIT_KEYS].includes(to.query.find)) {
+        const find = ATTACHMENT_LIMIT_KEYS.includes(to.query.find) ? to.query.find : 's3Configuration'
+        return next({name:'sys-setting-integration', query:{...to.query, find}, replace:true})
+    }
 
     if (timer) {
         clearTimeout(timer)
