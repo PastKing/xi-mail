@@ -36,6 +36,13 @@ test('submit allows a blank subject with only a CC or BCC recipient', async () =
   assert.deepEqual(validationMessages, []);
 });
 
+test('the composer puts the separate sending checkbox before CC and BCC in the sender row', () => {
+  const source = readFileSync(new URL('../src/layout/write/index.vue', import.meta.url), 'utf8');
+  const senderRow = source.slice(source.indexOf('class="sender-row"'), source.indexOf('class="recipient-stack"'));
+  assert.match(senderRow, /<el-checkbox[^>]+class="separate-send"[^>]+>[\s\S]*?\$t\('cc'\)[\s\S]*?\$t\('bcc'\)/);
+  assert.equal((source.match(/\$t\('separateSend'\)/g) || []).length, 1);
+});
+
 test('separate sending checks the batch first and sends one address per message without promoting BCC', async () => {
   const recipients = { receiveEmail: ['to@example.com'], cc: ['copy@example.com'], bcc: ['hidden@example.com'] };
   const form = { ...recipients, subject: '', attachments: [{ filename: 'sample.txt' }] };

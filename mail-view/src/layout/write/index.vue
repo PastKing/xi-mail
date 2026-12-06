@@ -21,6 +21,7 @@
           </el-select>
           <el-tooltip v-if="internalOnly" :content="$t('senderInternalOnlyDesc')"><span class="sender-internal-tag">{{ $t('senderInternalOnly') }}</span></el-tooltip>
           <div class="recipient-extra-actions" :aria-label="$t('recipientOptions')">
+            <el-checkbox class="separate-send" :model-value="form.manyType === 'divide'" @change="form.manyType = $event ? 'divide' : null">{{ $t('separateSend') }}</el-checkbox>
             <button type="button" :class="{ active: showCcField }" :title="showCcField ? $t('collapseCc') : $t('addCc')" :aria-expanded="showCcField" @click="showCc = !showCc">
               {{ $t('cc') }}<span v-if="!showCcField && form.cc.length"> · {{ form.cc.length }}</span>
             </button>
@@ -83,12 +84,9 @@
                     width="18" height="18"/>
             </div>
           </div>
-          <div class="send-actions">
-            <el-checkbox :model-value="form.manyType === 'divide'" @change="form.manyType = $event ? 'divide' : null">{{ $t('separateSend') }}</el-checkbox>
-            <el-button type="primary" @click="sendEmail" v-if="form.sendType === 'reply'">{{ $t('reply') }}</el-button>
-            <el-button type="primary" @click="sendEmail" v-else-if="form.sendType === 'forward'">{{ $t('forward') }}</el-button>
-            <el-button type="primary" @click="sendEmail" v-else>{{ $t('send') }}</el-button>
-          </div>
+          <el-button type="primary" @click="sendEmail" v-if="form.sendType === 'reply'">{{ $t('reply') }}</el-button>
+          <el-button type="primary" @click="sendEmail" v-else-if="form.sendType === 'forward'">{{ $t('forward') }}</el-button>
+          <el-button type="primary" @click="sendEmail" v-else>{{ $t('send') }}</el-button>
         </div>
       </div>
     </div>
@@ -947,7 +945,20 @@ async function close() {
     .recipient-extra-actions { display:flex; gap:2px; flex-shrink:0; min-height:24px; align-items:center; }
     .recipient-extra-actions button { min-height:24px; border:1px solid transparent; border-radius:5px; padding:0 7px; background:transparent; color:var(--el-text-color-secondary); font:inherit; font-size:12px; cursor:pointer; }
     .recipient-extra-actions button:hover, .recipient-extra-actions button.active { color:var(--el-color-primary); background:var(--el-color-primary-light-9); }
-    @media(max-width:500px) { .sender-selected-name { display:none; } .sender-label { width:40px; } .sender-internal-tag { max-width:36px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .recipient-extra-actions button { padding:0 4px; } .item-title { min-width:44px; } }
+    .separate-send {
+      height: 24px;
+      margin-right: 4px;
+      :deep(.el-checkbox__label) { padding-left: 5px; font-size: 12px; }
+    }
+    @media(max-width:500px) {
+      .sender-row { flex-wrap: wrap; row-gap: 0; }
+      .sender-selected-name { display:none; }
+      .sender-label { width:40px; }
+      .sender-internal-tag { max-width:36px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .recipient-extra-actions { flex-basis: 100%; justify-content: flex-end; }
+      .recipient-extra-actions button { padding:0 4px; }
+      .item-title { min-width:44px; }
+    }
 
     .container {
       height: 100%;
@@ -968,12 +979,6 @@ async function close() {
         gap: 8px;
         padding-top: 8px;
         border-top: 1px solid var(--el-border-color-lighter);
-
-        .send-actions {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
 
         .att-add {
           cursor: pointer;
