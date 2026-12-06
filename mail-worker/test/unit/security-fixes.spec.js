@@ -161,8 +161,8 @@ describe.skipIf(!DatabaseSync)('Outbound sender identity', () => {
     settings.resendTokens = { 'allowed.example': 're_local_test' };
     const send = vi.spyOn(Resend.prototype, 'post').mockResolvedValue({ data: { id: 'local-cc' }, error: null });
     const cc = ['copy@external.example'], bcc = ['hidden@external.example'];
-    await emailService.send(c, { ...params(), cc, bcc }, 10);
-    expect(send).toHaveBeenCalledWith('/emails', expect.objectContaining({ to: params().receiveEmail, cc, bcc }), expect.anything());
+    await emailService.send(c, { ...params(), cc, bcc, subject: '' }, 10);
+    expect(send).toHaveBeenCalledWith('/emails', expect.objectContaining({ to: params().receiveEmail, cc, bcc, subject: '' }), expect.anything());
     const row = sql.prepare('SELECT cc,bcc FROM email').get();
     expect(JSON.parse(row.cc)).toEqual(cc);
     expect(JSON.parse(row.bcc)).toEqual(bcc);
@@ -194,6 +194,41 @@ describe.skipIf(!DatabaseSync)('Outbound sender identity', () => {
     expect(sql.prepare('SELECT send_email,resend_email_id,bcc FROM email').get()).toEqual({
       send_email: 'sender@allowed.example', resend_email_id: 'cloudflare:cf-message-1', bcc: JSON.stringify(bcc),
     });
+  });
+  it.each(['cc', 'bcc'])('sends through Cloudflare with only %s and an empty subject', async field => {
+    mailbox(1, 10, 'sender@allowed.example');
+    settings.sendProviders = { 'allowed.example': 'cloudflare' };
+    const send = vi.fn().mockResolvedValue({ messageId: 'cf-copy-only' });
+    c.env.EMAIL = { send };
+    const recipients = ['first@external.example', 'second@external.example'];
+
+    await emailService.send(c, { ...params(), receiveEmail: undefined, subject: undefined, [field]: recipients }, 10);
+
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0][0]).toMatchObject({ [field]: recipients, subject: '' });
+    expect(send.mock.calls[0][0]).not.toHaveProperty('to');
+    expect(send.mock.calls[0][0]).not.toHaveProperty(field === 'cc' ? 'bcc' : 'cc');
+    expect(sql.prepare('SELECT recipient,cc,bcc,subject FROM email').get()).toEqual({
+      recipient: '[]', cc: '[]', bcc: '[]', subject: '', [field]: JSON.stringify(recipients),
+    });
+  });
+  it.each(['Resend', 'SendFlare'])('rejects a BCC-only send before calling %s', async provider => {
+    mailbox(1, 10, 'sender@allowed.example');
+    settings.queenTokens = {};
+    if (provider === 'Resend') settings.resendTokens = { 'allowed.example': 're_local_test' };
+    else settings.sendflareTokens = { 'allowed.example': 'local-flare-token' };
+    const request = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unexpected external send'));
+
+    await expect(emailService.send(c, {
+      ...params(), receiveEmail: [], bcc: ['hidden@external.example'],
+    }, 10)).rejects.toMatchObject({ code: 400, message: expect.stringContaining(provider) });
+    expect(request).not.toHaveBeenCalled();
+    expect(sql.prepare('SELECT COUNT(*) AS count FROM email').get().count).toBe(0);
+  });
+  it('still rejects a send with no recipients before preparing the body', async () => {
+    await expect(emailService.send(c, { ...params(), receiveEmail: [], cc: [], bcc: [] }, 10))
+      .rejects.toMatchObject({ code: 400, message: expect.stringContaining('至少填写一个') });
+    expect(render).not.toHaveBeenCalled();
   });
   it('enforces Cloudflare’s 50-recipient limit before calling the binding', async () => {
     mailbox(1, 10, 'sender@allowed.example'); settings.queenTokens = {};
@@ -227,6 +262,26 @@ describe.skipIf(!DatabaseSync)('Outbound sender identity', () => {
     expect(JSON.parse(rows[0].bcc)).toEqual(['hidden@allowed.example']);
     expect(rows.slice(1).every(row => JSON.parse(row.bcc).length === 0)).toBe(true);
     expect(rows.slice(1).map(row => row.to_email)).toEqual(['to@allowed.example', 'copy@allowed.example', 'hidden@allowed.example']);
+    expect(deliver).not.toHaveBeenCalled();
+  });
+  it('delivers CC and BCC internally without To or subject and keeps BCC private', async () => {
+    mailbox(1, 10, 'sender@allowed.example');
+    mailbox(2, 20, 'copy@allowed.example');
+    mailbox(3, 30, 'hidden@allowed.example');
+    vi.spyOn(roleService, 'selectByUserIds').mockResolvedValue([20, 30].map(userId => ({
+      ...role, userId, userEmail: `user${userId}@allowed.example`, banEmail: '', availDomain: 'allowed.example',
+    })));
+    const cc = ['copy@allowed.example'], bcc = ['hidden@allowed.example'];
+    await emailService.send(c, {
+      ...params(), receiveEmail: [], cc, bcc: [...bcc, 'COPY@allowed.example'], subject: '',
+    }, 10);
+
+    const rows = sql.prepare('SELECT user_id,to_email,recipient,cc,bcc,subject FROM email ORDER BY email_id').all();
+    expect(rows.map(row => row.user_id)).toEqual([10, 20, 30]);
+    expect(rows.map(row => row.recipient)).toEqual(['[]', '[]', '[]']);
+    expect(rows.map(row => row.subject)).toEqual(['', '', '']);
+    expect(rows.map(row => row.bcc)).toEqual([JSON.stringify(bcc), '[]', '[]']);
+    expect(rows.slice(1).map(row => row.to_email)).toEqual([...cc, ...bcc]);
     expect(deliver).not.toHaveBeenCalled();
   });
   it.each([

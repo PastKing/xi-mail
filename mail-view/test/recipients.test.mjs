@@ -2,6 +2,39 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { parseRecipientText } from '../src/utils/recipient-utils.js';
+import { composeRecipientError } from '../src/enhancements/send-options.js';
+
+test('composer validates the combined To, Cc and Bcc list', () => {
+  const form = { receiveEmail: [], cc: [], bcc: [] };
+  assert.equal(composeRecipientError(form), 'emptyRecipientMsg');
+  assert.equal(composeRecipientError({ ...form, cc: ['copy@example.com'] }), null);
+  assert.equal(composeRecipientError({ ...form, bcc: ['hidden@example.com'] }), null);
+  assert.equal(composeRecipientError({ ...form, bcc: ['invalid'] }), 'invalidRecipientMsg');
+  assert.equal(composeRecipientError({
+    ...form, cc: Array.from({ length: 100 }, (_, index) => `copy${index}@example.com`), bcc: ['hidden@example.com'],
+  }), 'invalidRecipientMsg');
+});
+
+test('submit allows a blank subject with only a CC or BCC recipient', async () => {
+  const source = readFileSync(new URL('../src/layout/write/index.vue', import.meta.url), 'utf8');
+  const handler = source.slice(source.indexOf('async function sendEmail()'), source.indexOf('function addRecipientRecord('));
+  const form = { receiveEmail: [], cc: [], bcc: [], subject: '' };
+  const validationMessages = [];
+  let readyToSend = 0;
+  const submit = new Function('form', 'composeRecipientError', 'ElMessage', 't', 'editor', 'sending', 'saveSenderName',
+    `${handler}; return sendEmail;`)(
+    form, composeRecipientError, message => validationMessages.push(message), key => key,
+    { value: { getContent: () => '<p>Example</p>' } }, false, async () => { readyToSend++; return false; },
+  );
+
+  form.cc = ['copy@example.com'];
+  await submit();
+  form.cc = [];
+  form.bcc = ['hidden@example.com'];
+  await submit();
+  assert.equal(readyToSend, 2);
+  assert.deepEqual(validationMessages, []);
+});
 
 test('batch recipients support copied lists without accepting malformed addresses', () => {
   assert.deepEqual(parseRecipientText(

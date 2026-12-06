@@ -122,6 +122,7 @@ import {useUserStore} from "@/store/user.js";
 import {emailSend, ensureEmailContent} from "@/request/email.js";
 import {parseRecipientText} from "@/utils/recipient-utils.js";
 import {isEmail} from "@/utils/verify-utils.js";
+import {composeRecipientError} from "@/enhancements/send-options.js";
 import {useAccountStore} from "@/store/account.js";
 import {useEmailStore} from "@/store/email.js";
 import {fileToBase64, formatBytes} from "@/utils/file-utils.js";
@@ -449,27 +450,9 @@ function chooseFile() {
 
 async function sendEmail() {
 
-  if (form.receiveEmail.length === 0) {
-    ElMessage({
-      message: t('emptyRecipientMsg'),
-      type: 'error',
-      plain: true,
-    })
-    return
-  }
-
-  const allRecipients = [...form.receiveEmail, ...form.cc, ...form.bcc]
-  if (allRecipients.length > 100 || allRecipients.some(email => !isEmail(email))) {
-    ElMessage({ message: t('invalidRecipientMsg'), type: 'error', plain: true })
-    return
-  }
-
-  if (!form.subject) {
-    ElMessage({
-      message: t('emptySubjectMsg'),
-      type: 'error',
-      plain: true,
-    })
+  const recipientError = composeRecipientError(form);
+  if (recipientError) {
+    ElMessage({ message: t(recipientError), type: 'error', plain: true })
     return
   }
 
@@ -528,7 +511,7 @@ async function sendEmail() {
     ElNotification({
       title: t('sendSuccessMsg'),
       type: "success",
-      message: h('span', {style: 'color: teal'}, email.subject),
+      message: h('span', {style: 'color: teal'}, email.subject || t('noSubject')),
       position: 'bottom-right'
     })
 

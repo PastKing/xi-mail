@@ -331,7 +331,7 @@ const en = {
     banRestore: 'Confirm banning {msg}?',
     logOut: 'Sign out',
     clearContentConfirm: 'Are you sure to clear all content?',
-    emptyRecipientMsg: 'Recipient email cannot be empty',
+    emptyRecipientMsg: 'Enter at least one To, Cc, or Bcc address',
     emptySubjectMsg: 'Subject cannot be empty',
     emptyContentMsg: 'Content cannot be empty',
     insertImage: 'Insert image',

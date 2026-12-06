@@ -25,7 +25,7 @@ import account from "../entity/account";
 import { att } from '../entity/att';
 import telegramService from './telegram-service';
 import permService from './perm-service';
-import verifyUtils from '../utils/verify-utils';
+import { normalizeSendRecipients, requireProviderPrimaryRecipient } from '../enhancements/send-options';
 import subWorkerService from './sub-worker-service';
 import queenSmtpService from './queen-smtp-service';
 import sendflareService from './sendflare-service';
@@ -222,7 +222,7 @@ const emailService = {
 			bcc,
 			text, //邮件纯文本
 			content, //邮件内容
-			subject, //邮件标题
+			subject = '', //邮件标题
 			attachments //附件
 		} = params;
 
@@ -231,30 +231,9 @@ const emailService = {
 			contentType: attachment.mimeType || attachment.contentType || attachment.type || 'application/octet-stream',
 		}));
 
-		const recipientGroups = [];
-		const seenRecipients = new Set();
-		for (const [field, value] of [['receiveEmail', receiveEmail], ['cc', cc], ['bcc', bcc]]) {
-			if (value == null && field !== 'receiveEmail') {
-				recipientGroups.push([]);
-				continue;
-			}
-			if (!Array.isArray(value) || value.length > 100) throw new BizError(t('invalidRecipient'), 400);
-			const normalized = [];
-			for (const address of value) {
-				if (typeof address !== 'string' || address.length > 320) throw new BizError(t('invalidRecipient'), 400);
-				const trimmed = address.trim();
-				if (!verifyUtils.isEmail(trimmed)) throw new BizError(t('invalidRecipient'), 400);
-				const key = trimmed.toLowerCase();
-				if (!seenRecipients.has(key)) {
-					seenRecipients.add(key);
-					normalized.push(trimmed);
-				}
-			}
-			recipientGroups.push(normalized);
-		}
-		[receiveEmail, cc, bcc] = recipientGroups;
-		if (!receiveEmail.length) throw new BizError(t('emptyRecipientMsg'), 400);
-		if (receiveEmail.length + cc.length + bcc.length > 100) throw new BizError(t('invalidRecipient'), 400);
+		[receiveEmail, cc, bcc] = normalizeSendRecipients({ receiveEmail, cc, bcc });
+		if (subject === null) subject = '';
+		if (typeof subject !== 'string') throw new BizError(t('paramsError'), 400);
 		const allRecipients = [...receiveEmail, ...cc, ...bcc];
 
 		const setting = await settingService.query(c);
@@ -333,6 +312,7 @@ const emailService = {
 		if (provider?.type === 'queensmtp' && (cc.length || bcc.length)) {
 			throw new BizError(t('queenNoCcBcc'), 400);
 		}
+		requireProviderPrimaryRecipient(provider, receiveEmail);
 
 		//如果接收方存在站外邮箱，又没有可用的发件服务
 		if (!provider && !allInternal) {
@@ -404,7 +384,7 @@ const emailService = {
 			try {
 				const result = await c.env.EMAIL.send({
 					from: { email: accountRow.email, name },
-					to: receiveEmail,
+					...(receiveEmail.length ? { to: receiveEmail } : {}),
 					...(cc.length ? { cc } : {}),
 					...(bcc.length ? { bcc } : {}),
 					subject,
