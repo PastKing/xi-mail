@@ -53,6 +53,7 @@ const zh = {
 	queenNoAttachment: 'QueenSMTP 不支持附件，请移除附件或为该域名配置 Resend',
 	queenNoCcBcc: '当前发件服务 QueenSMTP 不支持抄送或密送',
 	providerPrimaryRecipientRequired: '当前发件服务 {{name}} 要求至少填写一个主收件人',
+	providerSeparateCopyUnsupported: '当前发件服务 {{name}} 不能分别发送给站外抄送或密送地址，因为每封邮件都需要主收件人。',
 	cloudflareEmailNotConfigured: 'Worker 尚未绑定 Cloudflare Email Sending',
 	cloudflareEmailRecipientLimit: 'Cloudflare Email 单封邮件的收件人（含抄送、密送）不能超过 50 个',
 	cloudflareEmailSendFailed: 'Cloudflare Email 发件失败：{message}',

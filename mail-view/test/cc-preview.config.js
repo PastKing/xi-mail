@@ -11,8 +11,8 @@ const mocks = {
   '/src/store/server.js': `export function useServerStore(){return {}}`,
   '/src/router/index.js': `export default {replace(){}}`,
   '/src/db/db.js': `export default {value:{draft:{async add(data){window.ccFixture.savedDraft=data;return 1}},att:{add(){}}}}`,
-  '/src/request/account.js': `export async function accountList(){return [{email:'sender@first.example',accountId:1,name:'测试发件人'}]}`,
-  '/src/request/email.js': `export async function ensureEmailContent(){};export async function emailSend(form){window.ccFixture.sent=JSON.parse(JSON.stringify(form));return [{subject:form.subject}]}`,
+  '/src/request/account.js': `export async function accountList(){return [{email:'sender@first.example',accountId:1,name:'测试发件人'}]};export async function accountSetName(accountId,name){return {name}}`,
+  '/src/request/email.js': `export async function ensureEmailContent(){};export async function emailSend(form){window.ccFixture.sent=JSON.parse(JSON.stringify(form));return [{emailId:1,subject:form.subject}]};export async function emailSendSeparately(form){return {emails:await emailSend(form)}}`,
 };
 
 export default env => {

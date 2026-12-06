@@ -1,4 +1,5 @@
-import http from '@/axios/index.js';
+import http, { getHttp } from '@/axios/index.js';
+import { sendSeparately } from '@/enhancements/send-options.js';
 
 export function emailList(accountId, allReceive, emailId, timeSort, size, type, filters = {}) {
     return http.get('/email/list', {params: {...filters, accountId, allReceive, emailId, timeSort, size, type, skipStats: emailId ? '1' : undefined}})
@@ -41,4 +42,12 @@ export function emailSend(form,progress) {
         },
         noMsg: true
     })
+}
+
+export function emailSendSeparately(form, onProgress) {
+    const client = getHttp();
+    return sendSeparately(form,
+        draft => client.post('/email/send/check', draft, {noMsg: true}),
+        draft => client.post('/email/send', draft, {noMsg: true}),
+        onProgress);
 }

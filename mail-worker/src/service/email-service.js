@@ -25,7 +25,7 @@ import account from "../entity/account";
 import { att } from '../entity/att';
 import telegramService from './telegram-service';
 import permService from './perm-service';
-import { normalizeSendRecipients, requireProviderPrimaryRecipient } from '../enhancements/send-options';
+import { normalizeSendRecipients, requireProviderPrimaryRecipient, validateSeparateSendProvider } from '../enhancements/send-options';
 import subWorkerService from './sub-worker-service';
 import queenSmtpService from './queen-smtp-service';
 import sendflareService from './sendflare-service';
@@ -210,7 +210,7 @@ const emailService = {
 	},
 
 	//邮件发送
-	async send(c, params, userId) {
+	async send(c, params, userId, { preflight = false } = {}) {
 
 		let {
 			accountId, //发送账号id
@@ -248,13 +248,6 @@ const emailService = {
 		const domain = emailUtils.getDomain(accountRow.email);
 		if (!domainList.includes('@' + domain)) throw new BizError(t('noDomainPermSend'), 403);
 
-		let { imageDataList, html } = await attService.toImageUrlHtml(c, content);
-
-		//数量校验必须在发件之前，否则邮件已经发出去了才报错
-		if (imageDataList.length > 10) {
-			throw new BizError(t('imageAttLimit'));
-		}
-
 		if (attachments?.length > 10) {
 			throw new BizError(t('attLimit'));
 		}
@@ -263,10 +256,11 @@ const emailService = {
 		const roleRow = await roleService.selectById(c, userRow.type);
 
 		//判断接收方是不是全部为站内邮箱
-		const allInternal = allRecipients.every(email => {
+		const isInternal = email => {
 			const domain = '@' + emailUtils.getDomain(email);
 			return domainList.includes(domain);
-		});
+		};
+		const allInternal = allRecipients.every(isInternal);
 
 		if (c.env.admin !== userRow.email) {
 
@@ -306,17 +300,26 @@ const emailService = {
 		}
 
 		const provider = allInternal ? null : this.resolveSendProvider(setting, domain, attachments?.length > 0, c.env.EMAIL);
-		if (provider?.type === 'cloudflare' && allRecipients.length > 50) {
-			throw new BizError(t('cloudflareEmailRecipientLimit'), 400);
+		if (preflight) {
+			validateSeparateSendProvider(provider, [...cc, ...bcc], isInternal);
+		} else {
+			if (provider?.type === 'cloudflare' && allRecipients.length > 50) {
+				throw new BizError(t('cloudflareEmailRecipientLimit'), 400);
+			}
+			if (provider?.type === 'queensmtp' && (cc.length || bcc.length)) {
+				throw new BizError(t('queenNoCcBcc'), 400);
+			}
+			requireProviderPrimaryRecipient(provider, receiveEmail);
 		}
-		if (provider?.type === 'queensmtp' && (cc.length || bcc.length)) {
-			throw new BizError(t('queenNoCcBcc'), 400);
-		}
-		requireProviderPrimaryRecipient(provider, receiveEmail);
 
 		//如果接收方存在站外邮箱，又没有可用的发件服务
 		if (!provider && !allInternal) {
 			throw new BizError(t('noResendToken'));
+		}
+
+		let { imageDataList, html } = await attService.toImageUrlHtml(c, content);
+		if (imageDataList.length > 10) {
+			throw new BizError(t('imageAttLimit'));
 		}
 
 		//没有发件人名字自动截取
@@ -341,6 +344,8 @@ const emailService = {
 			}
 
 		}
+
+		if (preflight) return { receiveEmail, cc, bcc };
 
 		let resendResult = {};
 		let providerMessage = null;

@@ -83,7 +83,7 @@ const premKey = {
 	'transfer:receive': ['/transfer/accept', '/transfer/reject'],
 	'oauth:manage': ['/my/oauth', '/my/oauth/'],
 	'email:delete': ['/email/delete'],
-	'email:send': ['/email/send'],
+	'email:send': ['/email/send', '/email/send/check'],
 	'account:add': ['/account/add'],
 	'account:query': ['/account/list'],
 	'account:delete': ['/account/delete'],

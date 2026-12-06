@@ -34,6 +34,11 @@ app.post('/email/send', async (c) => {
 	return c.json(result.ok(email));
 });
 
+app.post('/email/send/check', async (c) => {
+	const recipients = await emailService.send(c, await c.req.json(), userContext.getUserId(c), { preflight: true });
+	return c.json(result.ok(recipients));
+});
+
 app.put('/email/read', async (c) => {
 	await emailService.read(c, await c.req.json(), userContext.getUserId(c));
 	return c.json(result.ok());

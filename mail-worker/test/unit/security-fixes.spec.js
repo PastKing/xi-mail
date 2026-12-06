@@ -248,6 +248,47 @@ describe.skipIf(!DatabaseSync)('Outbound sender identity', () => {
     expect(deliver).not.toHaveBeenCalled();
     expect(sql.prepare('SELECT COUNT(*) AS count FROM email').get().count).toBe(0);
   });
+  it.each(['queensmtp', 'resend', 'sendflare'])('preflights separate deliveries and refuses external copies for %s', async type => {
+    mailbox(1, 10, 'sender@allowed.example');
+    settings.sendProviders = { 'allowed.example': type };
+    settings.resendTokens = { 'allowed.example': 're_local_test' };
+    settings.sendflareTokens = { 'allowed.example': 'local-flare-token' };
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unexpected external send'));
+    const preflight = { preflight: true };
+
+    await expect(emailService.send(c, { ...params(), bcc: ['hidden@external.example'] }, 10, preflight))
+      .rejects.toMatchObject({ code: 400 });
+    await expect(emailService.send(c, { ...params(), cc: ['copy@allowed.example'], bcc: ['COPY@allowed.example'] }, 10, preflight))
+      .resolves.toEqual({ receiveEmail: params().receiveEmail, cc: ['copy@allowed.example'], bcc: [] });
+    expect(deliver).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sql.prepare('SELECT COUNT(*) AS count FROM email').get().count).toBe(0);
+  });
+  it('checks the entire separate-send batch against the existing send quota without delivering', async () => {
+    mailbox(1, 10, 'sender@allowed.example');
+    role.sendCount = 2;
+    currentUser.sendCount = 1;
+    await expect(emailService.send(c, { ...params(), cc: ['copy@allowed.example'] }, 10, { preflight: true }))
+      .rejects.toMatchObject({ code: 403 });
+    expect(deliver).not.toHaveBeenCalled();
+  });
+  it('requires send permission for the separate-send check endpoint and does not deliver', async () => {
+    mailbox(1, 10, 'sender@allowed.example');
+    const token = 'local-session-id';
+    const jwt = await jwtUtils.generateToken(c, { userId: currentUser.userId, token });
+    const auth = { user: currentUser, tokens: [], refreshTime: new Date().toISOString() };
+    sessionService.add(c, auth, token, 'password');
+    await sessionService.save(c, currentUser.userId, auth);
+    const request = async () => (await worker.fetch(new Request('https://local.test/api/email/send/check', {
+      method: 'POST', headers: { Authorization: jwt, 'Content-Type': 'application/json' }, body: JSON.stringify(params()),
+    }), c.env, {})).json();
+
+    expect(await request()).toMatchObject({ code: 403 });
+    vi.mocked(permService.userPermKeys).mockResolvedValue(['email:send']);
+    expect(await request()).toMatchObject({ code: 200, data: { receiveEmail: params().receiveEmail, cc: [], bcc: [] } });
+    expect(deliver).not.toHaveBeenCalled();
+    expect(sql.prepare('SELECT COUNT(*) AS count FROM email').get().count).toBe(0);
+  });
   it('keeps BCC only on the sender copy for internal deliveries', async () => {
     mailbox(1, 10, 'sender@allowed.example');
     mailbox(2, 20, 'to@allowed.example');

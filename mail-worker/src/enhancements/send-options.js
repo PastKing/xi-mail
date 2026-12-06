@@ -32,3 +32,10 @@ export function requireProviderPrimaryRecipient(provider, to) {
 	const name = providerNames[provider?.type];
 	if (name && !to.length) throw new BizError(t('providerPrimaryRecipientRequired', { name }), 400);
 }
+
+export function validateSeparateSendProvider(provider, copyRecipients, isInternal) {
+	if (!copyRecipients.some(address => !isInternal(address))) return;
+	if (provider?.type === 'queensmtp') throw new BizError(t('queenNoCcBcc'), 400);
+	const name = providerNames[provider?.type];
+	if (name) throw new BizError(t('providerSeparateCopyUnsupported', { name }), 400);
+}

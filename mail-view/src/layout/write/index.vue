@@ -83,7 +83,8 @@
                     width="18" height="18"/>
             </div>
           </div>
-          <div>
+          <div class="send-actions">
+            <el-checkbox :model-value="form.manyType === 'divide'" @change="form.manyType = $event ? 'divide' : null">{{ $t('separateSend') }}</el-checkbox>
             <el-button type="primary" @click="sendEmail" v-if="form.sendType === 'reply'">{{ $t('reply') }}</el-button>
             <el-button type="primary" @click="sendEmail" v-else-if="form.sendType === 'forward'">{{ $t('forward') }}</el-button>
             <el-button type="primary" @click="sendEmail" v-else>{{ $t('send') }}</el-button>
@@ -119,7 +120,7 @@ import tinyEditor from '@/components/tiny-editor/index.vue'
 import {h, nextTick, onMounted, onUnmounted, reactive, ref, toRaw, computed} from "vue";
 import {Icon} from "@iconify/vue";
 import {useUserStore} from "@/store/user.js";
-import {emailSend, ensureEmailContent} from "@/request/email.js";
+import {emailSend, emailSendSeparately, ensureEmailContent} from "@/request/email.js";
 import {parseRecipientText} from "@/utils/recipient-utils.js";
 import {isEmail} from "@/utils/verify-utils.js";
 import {composeRecipientError} from "@/enhancements/send-options.js";
@@ -158,7 +159,6 @@ const editor = ref({})
 const userStore = useUserStore();
 const show = ref(false);
 const percent = ref(0)
-let percentMessage = null
 let sending = false
 const defValue = ref('')
 const contactsTabRef = ref({})
@@ -184,6 +184,7 @@ const form = reactive({
   content: '',
   sendType: '',
   text: '',
+  manyType: null,
   emailId: 0,
   attachments: [],
   draftId: null,
@@ -467,15 +468,6 @@ async function sendEmail() {
     return
   }
 
-  if (form.manyType === 'divide' && form.attachments.length > 0) {
-    ElMessage({
-      message: t('noSeparateSendMsg'),
-      type: 'error',
-      plain: true,
-    })
-    return
-  }
-
   if (sending) {
     ElMessage({
       message: t('sendingErrorMsg'),
@@ -485,39 +477,58 @@ async function sendEmail() {
     return
   }
 
-  if (!await saveSenderName(false)) return
-
-  percentMessage = ElMessage({
-    message: () => h(sendPercent, {value: percent.value, desc: t('sending')}),
-    dangerouslyUseHTMLString: true,
-    plain: true,
-    duration: 0,
-    customClass: 'message-bottom'
-  })
-
   sending = true
+  let progressMessage
+  try {
+    if (!await saveSenderName(false)) return
 
-  show.value = false
-
-  // 名称由服务端读取，避免旧草稿或已打开的写信窗口覆盖最新设置。
-  emailSend({...form, name: undefined}, (e) => {
-    percent.value = Math.round((e.loaded * 98) / e.total)
-  }).then(async emailList => {
-    const email = emailList[0]
-    emailList.forEach(item => {
-      emailStore.sendScroll?.addItem(item)
+    progressMessage = ElMessage({
+      message: () => h(sendPercent, {value: percent.value, desc: t('sending')}),
+      dangerouslyUseHTMLString: true,
+      plain: true,
+      duration: 0,
+      customClass: 'message-bottom'
     })
+    show.value = false
+
+    const {manyType, ...draft} = form
+    // 名称由服务端读取，避免旧草稿或已打开的写信窗口覆盖最新设置。
+    const payload = {...draft, attachments: [...form.attachments], name: undefined}
+    const {emails, interruption} = manyType === 'divide'
+      ? await emailSendSeparately(payload, progress => { percent.value = progress })
+      : {emails: await emailSend(payload, event => {
+          if (event.total) percent.value = Math.round((event.loaded * 98) / event.total)
+        })}
+
+    emails.forEach(item => emailStore.sendScroll?.addItem(item))
+    if (emails.length) userStore.refreshUserInfo()
+    addRecipientRecord()
+
+    if (interruption) {
+      Object.assign(form, interruption.remaining)
+      show.value = true
+      if (form.draftId) {
+        await persistExistingDraft({...toRaw(form)}).catch(() => ElMessage.warning(t('draftSaveFailed')))
+      }
+      ElNotification({
+        title: t('separateSendInterrupted'),
+        type: 'warning',
+        message: h('div', [
+          h('div', t('separateSendInterruptedDetail', {count: emails.length, address: interruption.address})),
+          interruption.message ? h('div', interruption.message) : null,
+        ]),
+        position: 'bottom-right',
+        duration: 0,
+      })
+      return
+    }
 
     ElNotification({
       title: t('sendSuccessMsg'),
       type: "success",
-      message: h('span', {style: 'color: teal'}, email.subject || t('noSubject')),
+      message: h('span', {style: 'color: teal'}, emails[0].subject || t('noSubject')),
       position: 'bottom-right'
     })
-
-    userStore.refreshUserInfo();
-
-    addRecipientRecord();
 
     if (form.draftId) {
       form.subject = ''
@@ -530,7 +541,7 @@ async function sendEmail() {
 
     show.value = false
     resetForm();
-  }).catch((e) => {
+  } catch (e) {
     ElNotification({
       title: t('sendFailMsg'),
       type: e.code === 403 ? 'warning' : 'error',
@@ -544,11 +555,13 @@ async function sendEmail() {
     }
     show.value = true
     addRecipientRecord();
-  }).finally(() => {
-    percentMessage.close()
-    percent.value = 0
+  } finally {
+    if (progressMessage) {
+      progressMessage.close()
+      percent.value = 0
+    }
     sending = false
-  })
+  }
 }
 
 function addRecipientRecord() {
@@ -593,6 +606,7 @@ function focusChange() {
 }
 
 async function openForward(email) {
+  if (sending) return
   resetForm();
 
   email.subject = email.subject || ''
@@ -624,6 +638,7 @@ async function openForward(email) {
 }
 
 async function openReply(email) {
+  if (sending) return
 
   resetForm();
 
@@ -676,6 +691,7 @@ function formatImage(content,urls) {
 }
 
 function open() {
+  if (sending) return
   if (!accountStore.currentAccount.email) {
     form.sendEmail = userStore.user.email;
     form.accountId = userStore.user.account?.accountId;
@@ -691,7 +707,9 @@ function open() {
 }
 
 function openDraft(draft) {
+  if (sending) return
   Object.assign(form, {...draft})
+  form.manyType = draft.manyType === 'divide' ? 'divide' : null
   form.cc = Array.isArray(form.cc) ? form.cc : []
   form.bcc = Array.isArray(form.bcc) ? form.bcc : []
   showCc.value = form.cc.length > 0
@@ -731,7 +749,7 @@ async function persistExistingDraft(snapshot) {
 }
 
 async function close() {
-  if (senderNameLoading.value) return
+  if (sending || senderNameLoading.value) return
 
   if (selectStatus) openSelect();
 
@@ -950,6 +968,12 @@ async function close() {
         gap: 8px;
         padding-top: 8px;
         border-top: 1px solid var(--el-border-color-lighter);
+
+        .send-actions {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
 
         .att-add {
           cursor: pointer;
