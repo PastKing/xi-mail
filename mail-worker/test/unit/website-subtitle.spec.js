@@ -9,7 +9,7 @@ import r2Service from '../../src/service/r2-service';
 
 let db,c,values;
 function adapter(db){
- const prepare=(text,args=[])=>({bind:(...p)=>prepare(text,p),
+ const prepare=(text,args=[])=>({first:async()=>db.prepare(text).get(...args),bind:(...p)=>prepare(text,p),
   run:async()=>({meta:db.prepare(text).run(...args)}),
   raw:async()=>{const q=db.prepare(text);q.setReturnArrays(true);return q.all(...args);},
   all:async()=>({results:db.prepare(text).all(...args)})});
@@ -17,6 +17,7 @@ function adapter(db){
 }
 beforeEach(()=>{
  db=new DatabaseSync(':memory:');
+ db.exec('CREATE TABLE attachments(key TEXT, size INTEGER, status TEXT)');
  const schema=getTableConfig(setting);
  db.exec(`CREATE TABLE setting(${schema.columns.map(col=>`${col.name} ${col.getSQLType()}`).join(',')})`);
  db.prepare('INSERT INTO setting(title) VALUES (?)').run('TempMail');
@@ -142,5 +143,24 @@ describe('Website subtitle',()=>{
   vi.spyOn(settingService,'get').mockResolvedValue(row);
   const publicConfig=await settingService.websiteConfig(c);
   expect(publicConfig.title).toBe('TempMail');expect(publicConfig.subtitle).toBe('Temporary email');
+ });
+});
+
+describe('Loading animation preference',()=>{
+ it('defaults to the existing four-dot style and exposes the saved choice to app bootstrap',async()=>{
+  expect(await settingService.websiteConfig(c)).toMatchObject({loadingStyle:'orbit'});
+  expect(await settingService.clientConfig(c)).toMatchObject({loadingStyle:'orbit'});
+  await settingService.set(c,{loadingStyle:'beam'});
+  expect(values.get(KvConst.LOADING_STYLE)).toBe('beam');
+  expect(await settingService.websiteConfig(c)).toMatchObject({loadingStyle:'beam'});
+  expect(await settingService.clientConfig(c)).toMatchObject({loadingStyle:'beam'});
+ });
+ it('keeps appearance changes independent and rejects invalid or combined updates',async()=>{
+  await settingService.set(c,{loadingStyle:'wave'});
+  await settingService.set(c,{title:'Updated title'});
+  expect(values.get(KvConst.LOADING_STYLE)).toBe('wave');
+  await expect(settingService.set(c,{loadingStyle:'unknown'})).rejects.toMatchObject({code:400});
+  await expect(settingService.set(c,{loadingStyle:'ring',title:'Other title'})).rejects.toMatchObject({code:400});
+  expect(values.get(KvConst.LOADING_STYLE)).toBe('wave');
  });
 });

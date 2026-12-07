@@ -28,7 +28,7 @@
           <el-option v-for="provider in OAUTH_PROVIDERS" :key="provider.id" :label="provider.name" :value="provider.id" />
         </el-select>
       </div>
-      <div class="user-tools">
+      <div class="user-tools page-action-strip">
         <el-tooltip :content="$t('addUser')" placement="top">
           <button type="button" class="xi-icon-button" :aria-label="$t('addUser')" @click="openAdd" >
             <Icon icon="mingcute:add-line" width="18" height="18" />
@@ -1384,7 +1384,7 @@ function adjustWidth() {
 }
 
 .user-filters, .user-tools, .user-batch-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.user-tools { gap: 4px; }
+.user-tools { gap: var(--mobile-toolbar-gap, 4px); }
 .user-batch-tools { gap: 4px; padding-left: 8px; margin-left: 4px; border-left: 1px solid var(--el-border-color-lighter); }
 .user-batch-menu { display: none; }
 .status-label-short { display: none; }
@@ -1400,12 +1400,11 @@ function adjustWidth() {
   .header-actions .search-input, .user-filters .status-select, .user-filters .role-filter, .user-filters .provider-filter { width: 100%; }
   .user-filters .provider-filter { grid-column: 1 / -1; }
   .header-actions .search :deep(.el-input__wrapper), .user-filters :deep(.el-select__wrapper) { min-height: 36px; }
-  .user-tools { flex-wrap: nowrap; gap: 4px; padding-top: 8px; border-top: 1px solid var(--el-border-color-lighter); }
+  .user-tools { flex-wrap: nowrap; padding-top: 8px; border-top: 1px solid var(--el-border-color-lighter); }
   .user-batch-tools { display: none; }
   .user-batch-menu { display: inline-flex; margin-left: auto; }
 }
 @media (max-width: 359px) {
-  .user-tools { gap: 2px; }
   .user-batch-trigger { padding: 0; width: 36px; justify-content: center; }
   .user-batch-trigger span, .user-batch-trigger > svg:last-child { display: none; }
 }

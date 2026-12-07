@@ -8,6 +8,7 @@ import BizError from '../../src/error/biz-error';
 import catalog from '../../src/service/language-catalog-service';
 import {TRANSLATION_LANGUAGES} from '../../src/const/translation-languages';
 import settingService from '../../src/service/setting-service';
+import {apiErrorSources,localizedError} from '../../src/i18n/api-errors';
 
 let c,values,remote;
 beforeEach(()=>{
@@ -38,10 +39,27 @@ describe('Managed interface languages',()=>{
     const pack=await c.env.kv.get('translation:pack:en');
     expect(Object.values(pack.messages).some(text=>text.includes('XIMAILVAR'))).toBe(false);
     expect(pack.messages.totalUserAccount).toContain('{msg}');
+    expect(pack.sources.apiError_attachmentSingleLimitExceeded).toContain('{name}');
     expect(JSON.stringify(translate.mock.calls)).not.toContain('private-message@example.test');
     await translation.generate(c,'en');
     expect(translate.mock.calls[1][0]).toEqual([]);
     expect(remote).not.toHaveBeenCalled();
+  });
+  it('localizes backend validation errors from the generated site language pack',async()=>{
+    const source=apiErrorSources.apiError_attachmentSingleLimitExceeded;
+    values.set('translation:config',JSON.stringify({languages:['zh','en']}));
+    values.set('translation:pack:en',JSON.stringify({
+      sources:{apiError_attachmentSingleLimitExceeded:source},
+      messages:{apiError_attachmentSingleLimitExceeded:'Attachment “{name}” exceeds the {limit} MB per-file limit.'},
+    }));
+    const error=BizError.translated('attachmentSingleLimitExceeded',400,{name:'report.pdf',limit:10});
+    c.req={header:()=> 'en-US,en;q=0.9'};
+    await expect(localizedError(c,error)).resolves.toBe('Attachment “report.pdf” exceeds the 10 MB per-file limit.');
+    c.req={header:()=> 'zh'};
+    await expect(localizedError(c,error)).resolves.toContain('report.pdf');
+    values.set('translation:pack:en',JSON.stringify({sources:{},messages:{apiError_attachmentSingleLimitExceeded:'stale'} }));
+    c.req={header:()=> 'en'};
+    await expect(localizedError(c,error)).resolves.toContain('report.pdf');
   });
   it('keeps an existing pack intact when placeholder translation fails',async()=>{
     await c.env.kv.put('translation:pack:en',JSON.stringify({messages:{inbox:'Old Inbox'}}));

@@ -1,5 +1,9 @@
 (() => {
   try {
+    if (!document.documentElement.dataset.loader) {
+      const style = localStorage.getItem('xi-mail:loading-style');
+      if (['orbit', 'beam', 'wave', 'ring'].includes(style)) document.documentElement.dataset.loader = style;
+    }
     const saved = localStorage.getItem('ui');
     if (!saved) return;
     const { dark } = JSON.parse(saved);

@@ -4,6 +4,7 @@
   <div v-if="pending" class="reader-loading"><el-skeleton :rows="5" animated /></div>
   <el-alert v-else-if="failed" :title="$t('shareMessageUnavailable')" type="warning" :closable="false" show-icon />
   <template v-else>
+   <el-alert v-if="message.attachmentsPurged" :title="$t('attachmentPurgedNotice')" type="info" :closable="false" show-icon />
    <div class="reader-body"><ShadowHtml :html="bodyHtml" /></div>
    <section v-if="files.length" class="reader-attachments">
     <h3>{{ $t('attachments') }} · {{ files.length }}</h3>

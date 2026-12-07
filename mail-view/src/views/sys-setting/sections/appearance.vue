@@ -34,6 +34,18 @@
           </div>
         </div>
 
+        <div class="appearance-block">
+          <div><span>{{ $t('loadingAnimation') }}</span></div>
+          <div class="loader-options" role="group" :aria-label="$t('loadingAnimation')">
+            <button v-for="style in loadingStyles" :key="style.id" type="button" class="loader-option"
+                    :aria-pressed="style.id === (setting.loadingStyle || 'orbit')" :disabled="isSaving('loadingStyle')"
+                    @click="chooseLoader(style.id)">
+              <span class="loader-sample"><Loading :preview="style.id" :size="16" /></span>
+              {{ $t(style.label) }}
+            </button>
+          </div>
+        </div>
+
         <!-- Layout mode -->
         <div class="appearance-block">
           <div><span>{{ $t('layoutMode') }}</span></div>
@@ -135,13 +147,20 @@ import {useI18n} from "vue-i18n";
 import {LOGIN_TEMPLATES, normalizeLoginTemplate} from '@/config/login-templates.js';
 import {useSysSetting} from "../use-sys-setting.js";
 import {applyColorTheme as setColorTheme} from '@/utils/color-theme.js';
+import Loading from '@/components/loading/index.vue';
+import {applyLoadingStyle, loadingStyles} from '@/config/loading-styles.js';
 
 defineOptions({
   name: 'sys-setting-appearance'
 })
 
 const {t} = useI18n()
-const {setting, editSetting} = useSysSetting()
+const {setting, editSetting, isSaving} = useSysSetting()
+async function chooseLoader(style) {
+  if (style === (setting.value.loadingStyle || 'orbit')) return
+  setting.value.loadingStyle = style
+  if (await editSetting({loadingStyle: style}, false)) applyLoadingStyle(style)
+}
 const customColor = ref(isCustomTheme(setting.value.colorTheme) ? setting.value.colorTheme : '#6366f1')
 
 const colorThemes = [
@@ -192,6 +211,20 @@ function applyLoginTemplate(id) {
 </script>
 
 <style scoped lang="scss">
+.loader-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.loader-option {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px;
+  padding: 4px 10px 4px 6px; font: inherit; font-size: 13px; cursor: pointer;
+  border: 1px solid var(--el-border-color-lighter); border-radius: 7px;
+  background: transparent; color: var(--el-text-color-regular);
+  &:hover, &[aria-pressed="true"] { border-color: var(--el-color-primary-light-5); color: var(--el-color-primary); }
+  &[aria-pressed="true"] { background: var(--el-color-primary-light-9); }
+  &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
+  &:not(:hover):not(:focus-visible)[aria-pressed="false"] :deep(.xi-loader),
+  &:not(:hover):not(:focus-visible)[aria-pressed="false"] :deep(.xi-loader > i),
+  &:not(:hover):not(:focus-visible)[aria-pressed="false"] :deep(.xi-loader::after) { animation-play-state: paused; }
+}
+.loader-sample { width: 32px; display: inline-flex; justify-content: center; align-items: center; }
 .appearance-content {
   display: flex !important;
   flex-direction: column;

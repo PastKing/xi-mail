@@ -1,0 +1,82 @@
+// Used by the HTML splash, in-app loading states and appearance previews.
+.xi-loader {
+  display: inline-flex;
+  width: 1em;
+  height: 1em;
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  font-size: 30px;
+  color: var(--el-color-primary, #409eff);
+  vertical-align: middle;
+  animation: xi-turn 1.3s linear infinite;
+
+  > i {
+    position: absolute;
+    width: 32%;
+    height: 32%;
+    border-radius: 50%;
+    background: currentColor;
+    animation: xi-glow 1s ease-in-out infinite alternate;
+  }
+  > i:nth-child(1) { top: 3%; left: 3%; }
+  > i:nth-child(2) { top: 3%; right: 3%; animation-delay: -.4s; }
+  > i:nth-child(3) { bottom: 3%; right: 3%; animation-delay: -.8s; }
+  > i:nth-child(4) { bottom: 3%; left: 3%; animation-delay: -1.2s; }
+}
+
+@mixin variant($name) {
+  html[data-loader="#{$name}"] .xi-loader:not([data-preview]),
+  .xi-loader[data-preview="#{$name}"] { @content; }
+}
+
+@include variant(beam) {
+  width: 2em;
+  height: .16em;
+  overflow: hidden;
+  border-radius: 1em;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  animation: none;
+  > i { display: none; }
+  &::after {
+    content: '';
+    width: 40%;
+    height: 100%;
+    border-radius: inherit;
+    background: currentColor;
+    animation: xi-sweep 1.4s -.7s ease-in-out infinite;
+  }
+}
+@include variant(wave) {
+  align-items: center;
+  justify-content: space-between;
+  animation: none;
+  > i {
+    position: static;
+    width: 15%;
+    height: 80%;
+    border-radius: 1em;
+    animation: xi-wave .95s ease-in-out infinite alternate;
+  }
+  @for $i from 1 through 4 {
+    > i:nth-child(#{$i}) { animation-delay: -$i * .17s; }
+  }
+}
+@include variant(ring) {
+  border: .10em solid color-mix(in srgb, currentColor 20%, transparent);
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+  border-radius: 50%;
+  animation-duration: .9s;
+  > i { display: none; }
+}
+
+@keyframes xi-turn { to { transform: rotate(360deg); } }
+@keyframes xi-glow { from { opacity: .35; } to { opacity: 1; } }
+@keyframes xi-sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes xi-wave { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .xi-loader, .xi-loader > i, .xi-loader::after { animation-play-state: paused !important; }
+  .xi-loader::after { transform: translateX(75%) !important; }
+}

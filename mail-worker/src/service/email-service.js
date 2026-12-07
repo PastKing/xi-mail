@@ -2,7 +2,7 @@ import orm from '../entity/orm';
 import email from '../entity/email';
 import { emailBriefColumns, applyMailPreviews } from '../lib/email-list-columns';
 import { attConst, emailConst, isDel, settingConst } from '../const/entity-const';
-import { and, desc, eq, gt, inArray, notInArray, lt, count, asc, sql, ne, or, like, lte, gte } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, lt, count, asc, sql, ne, or, like, lte, gte } from 'drizzle-orm';
 import { star } from '../entity/star';
 import settingService from './setting-service';
 import accountService from './account-service';
@@ -13,6 +13,8 @@ import attService from './att-service';
 import attachmentAccess from './attachment-access-service';
 import {rewriteAttachmentImages} from './attachment-access-service';
 import outboundImage from './outbound-image-service';
+import attachmentPolicyService from './attachment-policy-service';
+import {readCleanupPolicy} from './cleanup-policy';
 import { parseHTML } from 'linkedom';
 import userService from './user-service';
 import roleService from './role-service';
@@ -321,6 +323,7 @@ const emailService = {
 		if (imageDataList.length > 10) {
 			throw new BizError(t('imageAttLimit'));
 		}
+		await attachmentPolicyService.assertAllowed(c, [...imageDataList, ...attachments]);
 
 		//没有发件人名字自动截取
 		name = typeof name === 'string' ? name.replace(/[\x00-\x1f\x7f]/g, ' ').trim() : '';
@@ -888,13 +891,9 @@ const emailService = {
 	// 定时清理超过保留天数的邮件，autoCleanDays 为 0 表示不清理
 	async autoClean(c) {
 		const { autoCleanDays, autoCleanExclude } = await settingService.query(c);
-		const days = Number(autoCleanDays);
-
-		if (!days || days <= 0) {
-			return;
-		}
-
-		const cutoff = dayjs().subtract(days, 'day').format('YYYY-MM-DD HH:mm:ss');
+		const { attachmentCleanDays } = await attachmentPolicyService.get(c);
+		const policy = await readCleanupPolicy(c, autoCleanDays, attachmentCleanDays);
+		if (policy.mode === 'off') return;
 
 		const excludeEmails = String(autoCleanExclude || '')
 			.split(/[,，\s]+/)
@@ -910,6 +909,20 @@ const emailService = {
 				.map(row => row.userId);
 		}
 
+		const cutoffFor = days => dayjs().subtract(days, 'day').format('YYYY-MM-DD HH:mm:ss');
+		if (policy.mode === 'rules') {
+			if (policy.fileDays && policy.fileDays === policy.imageDays) {
+				await attService.purgeOlderThan(c, cutoffFor(policy.fileDays), excludeUserIds);
+			} else {
+				if (policy.fileDays) await attService.purgeOlderThan(c, cutoffFor(policy.fileDays), excludeUserIds, 'files');
+				if (policy.imageDays) await attService.purgeOlderThan(c, cutoffFor(policy.imageDays), excludeUserIds, 'images');
+			}
+		}
+
+		const days = policy.mode === 'all' ? policy.days : policy.mailDays;
+		if (!days || days <= 0) return;
+		const cutoff = cutoffFor(days);
+
 		// D1 单次语句有绑定参数上限，分批删除
 		const batchSize = 90;
 		let cleaned = 0;
@@ -918,7 +931,7 @@ const emailService = {
 			const conditions = [lt(email.createTime, cutoff)];
 
 			if (excludeUserIds.length) {
-				conditions.push(notInArray(email.userId, excludeUserIds));
+				conditions.push(sql`${email.userId} NOT IN (SELECT value FROM json_each(${JSON.stringify(excludeUserIds)}))`);
 			}
 
 			const rows = await orm(c).select({ emailId: email.emailId }).from(email)

@@ -18,11 +18,11 @@ function adapter(sql) {
 const ctx=(id=1)=>({env,req:{url:'https://local.test/api/email/content'},get:k=>k==='token'?sid:k==='user'?{userId:id}:undefined});
 beforeEach(async()=>{
  db=new DatabaseSync(':memory:');
- db.exec(`CREATE TABLE user(user_id INTEGER,email TEXT,status INTEGER,is_del INTEGER);CREATE TABLE account(account_id INTEGER,user_id INTEGER,is_del INTEGER);CREATE TABLE email(email_id INTEGER,user_id INTEGER,account_id INTEGER,type INTEGER,is_del INTEGER);CREATE TABLE attachments(att_id INTEGER,key TEXT,email_id INTEGER,user_id INTEGER,account_id INTEGER);
+ db.exec(`CREATE TABLE user(user_id INTEGER,email TEXT,status INTEGER,is_del INTEGER);CREATE TABLE account(account_id INTEGER,user_id INTEGER,is_del INTEGER);CREATE TABLE email(email_id INTEGER,user_id INTEGER,account_id INTEGER,type INTEGER,is_del INTEGER);CREATE TABLE attachments(att_id INTEGER,key TEXT,email_id INTEGER,user_id INTEGER,account_id INTEGER,status TEXT DEFAULT '0');
  INSERT INTO account VALUES(100,1,0),(200,2,0);
  INSERT INTO user VALUES(1,'one@example.test',0,0),(2,'two@example.test',0,0),(3,'admin@example.test',0,0);
  INSERT INTO email VALUES(10,1,100,0,0),(20,2,200,0,0),(30,1,100,1,0);
- INSERT INTO attachments VALUES(1,'attachments/one.png',10,1,100),(2,'attachments/two.png',20,2,200),(3,'attachments/shared.png',10,1,100),(4,'attachments/shared.png',20,2,200),(5,'attachments/bad-owner.png',20,1,200),(6,'attachments/sent.png',30,1,100);`);
+ INSERT INTO attachments(att_id,key,email_id,user_id,account_id) VALUES(1,'attachments/one.png',10,1,100),(2,'attachments/two.png',20,2,200),(3,'attachments/shared.png',10,1,100),(4,'attachments/shared.png',20,2,200),(5,'attachments/bad-owner.png',20,1,200),(6,'attachments/sent.png',30,1,100);`);
  values=new Map();permissions=[];
  env={admin:'admin@example.test',jwt_secret:secret,db:adapter(db),kv:{get:async(k,o)=>values.has(k)?o?.type==='json'?JSON.parse(values.get(k)):values.get(k):null,put:async(k,v)=>values.set(k,v)}};
  vi.spyOn(perm,'userPermKeys').mockImplementation(async()=>permissions);

@@ -13,7 +13,7 @@ export default {
     if (!/^[a-f0-9]{64}$/.test(token || '')) return null;
     const scope=await c.env.kv.get(await digest(token),{type:'json'});
     if (!scope || scope.expiresAt<=Date.now() || !isObjectKey(scope.key) || !scope.key.startsWith('attachments/')) return null;
-    const row=await c.env.db.prepare('SELECT 1 FROM attachments a JOIN email e ON e.email_id=a.email_id AND a.user_id=e.user_id AND a.account_id=e.account_id WHERE a.key=? AND e.user_id=? AND e.type=1 AND e.is_del=0 LIMIT 1').bind(scope.key,scope.userId).first();
+    const row=await c.env.db.prepare("SELECT 1 FROM attachments a JOIN email e ON e.email_id=a.email_id AND a.user_id=e.user_id AND a.account_id=e.account_id WHERE a.key=? AND COALESCE(a.status,'0')='0' AND e.user_id=? AND e.type=1 AND e.is_del=0 LIMIT 1").bind(scope.key,scope.userId).first();
     return row?scope.key:null;
   },
 };

@@ -16,6 +16,8 @@ import wecomService from '../service/wecom-service';
 import { managedSender, authenticatedSender, managedDomainList } from '../utils/sender-auth';
 
 import { matchSenderList as matchDomainList, safeSenderName } from '../utils/sender-filter';
+import attachmentPolicyService from '../service/attachment-policy-service';
+import BizError from '../error/biz-error';
 
 export async function email(message, env, ctx) {
 
@@ -152,6 +154,14 @@ export async function email(message, env, ctx) {
 		const toName = email.to.find(item => item.address === recipientTo)?.name
 			|| email.to.find(item => item.address === message.to)?.name
 			|| '';
+
+		try {
+			await attachmentPolicyService.assertAllowed({ env }, email.attachments || []);
+		} catch (error) {
+			if (!(error instanceof BizError)) throw error;
+			message.setReject(error.message.replace(/[\r\n]/g, ' ').slice(0, 200));
+			return;
+		}
 
 		const code = await aiService.extractCode({ env }, email, { aiCode, aiCodeFilter, aiModel });
 
