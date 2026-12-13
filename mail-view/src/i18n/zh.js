@@ -785,6 +785,7 @@ const zh = {
     availableRelease: '有新版 {version}',
     currentAheadRelease: '线上版本领先 {current} · GitHub 最新 {version}',
     releaseCurrent: '已是最新版本 {version}',
+    releaseCheckUnavailable: '暂时无法检查 GitHub 版本',
     loadingAnimation: '加载动画',
     loadingIndicator: '加载中',
     loadingOrbit: '四点旋转',

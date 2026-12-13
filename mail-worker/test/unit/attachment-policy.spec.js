@@ -20,7 +20,7 @@ function adapter(database) {
 }
 beforeEach(()=>{
  db=new DatabaseSync(':memory:');
- db.exec('CREATE TABLE attachments(att_id INTEGER PRIMARY KEY,key TEXT NOT NULL,size INTEGER,create_time TEXT,status TEXT DEFAULT \'0\',email_id INTEGER,user_id INTEGER,account_id INTEGER)');
+ db.exec('CREATE TABLE attachments(att_id INTEGER PRIMARY KEY,key TEXT NOT NULL,size INTEGER,create_time TEXT,status INTEGER DEFAULT 0,email_id INTEGER,user_id INTEGER,account_id INTEGER)');
  values=new Map();
  db.exec('ALTER TABLE attachments ADD COLUMN mime_type TEXT');
  c={env:{db:adapter(db),kv:{
@@ -29,6 +29,50 @@ beforeEach(()=>{
  }},get:()=>undefined};
 });
 afterEach(()=>{vi.restoreAllMocks();db.close();});
+
+describe('admin mail cleanup',()=>{
+ beforeEach(()=>{
+  db.exec(`CREATE TABLE email(email_id INTEGER PRIMARY KEY AUTOINCREMENT,send_email TEXT,subject TEXT,name TEXT,to_email TEXT,create_time TEXT);
+   CREATE TABLE star(email_id INTEGER);
+   CREATE INDEX idx_email_send_email_nocase ON email(send_email COLLATE NOCASE)`);
+ });
+ it('matches long addresses literally and ignores case without using a D1 LIKE pattern',async()=>{
+  const addr='a_b%'+ 'x'.repeat(50)+'@example.test';
+  const insert=db.prepare('INSERT INTO email(send_email) VALUES (?)');
+  insert.run(addr);
+  insert.run(addr.replace('_','Z'));
+  insert.run(addr.replace('%','other'));
+  const queries=vi.spyOn(c.env.db,'prepare');
+  await emailService.batchDelete(c,{sendEmail:addr.toUpperCase(),type:'eq'});
+  expect(queries.mock.calls.some(([text])=>/\bLIKE\b/i.test(text))).toBe(false);
+  expect(db.prepare('SELECT email_id FROM email ORDER BY email_id').all().map(r=>r.email_id)).toEqual([2,3]);
+ });
+ it('respects prefix, substring, combined filters and an empty selection',async()=>{
+  db.exec(`INSERT INTO email(subject,name) VALUES ('50%_Sale','A'),('Re: 50%_Sale','A'),('50ZZSale','A'),('50%_Sale','B')`);
+  const ids=()=>db.prepare('SELECT email_id FROM email ORDER BY email_id').all().map(r=>r.email_id);
+  await emailService.batchDelete(c,{type:'eq'});
+  expect(ids()).toEqual([1,2,3,4]);
+  await emailService.batchDelete(c,{type:'left',subject:'50%_s',sendName:'a'});
+  expect(ids()).toEqual([2,3,4]);
+  await emailService.batchDelete(c,{type:'include',subject:'50%_s'});
+  expect(ids()).toEqual([3]);
+ });
+ it('keeps newer mail and shared files when deleting more than one page of matches',async()=>{
+  db.exec(`WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<1010)
+   INSERT INTO email(email_id,send_email) SELECT x,'news@example.test' FROM n;
+   INSERT INTO email(send_email) VALUES ('other@example.test');
+   INSERT INTO star SELECT email_id FROM email;
+   INSERT INTO attachments(key,email_id) VALUES ('attachments/shared',1),('attachments/shared',1011),('attachments/old',1010)`);
+  const remove=vi.spyOn(r2Service,'delete').mockImplementation(async()=>{
+   db.exec(`INSERT INTO email(send_email) VALUES ('news@example.test')`);
+  });
+  await emailService.batchDelete(c,{type:'eq',sendEmail:'news@example.test'});
+  expect(db.prepare('SELECT email_id FROM email ORDER BY email_id').all().map(r=>r.email_id)).toEqual([1011,1012]);
+  expect(db.prepare('SELECT email_id FROM star').all()).toEqual([{email_id:1011}]);
+  expect(db.prepare('SELECT email_id FROM attachments').all()).toEqual([{email_id:1011}]);
+  expect(remove.mock.calls.map(call=>call[1])).toEqual([['attachments/old']]);
+ });
+});
 
 describe('Site attachment policy',()=>{
  it('uses conservative defaults and saves only validated policy fields',async()=>{
@@ -112,7 +156,7 @@ describe('Independent attachment retention',()=>{
   await saveCleanupPolicy(c,{mode:'all',days:60,mailDays:0,fileDays:0,imageDays:0});
   await emailService.autoClean(c);
   expect(db.prepare('SELECT email_id FROM email ORDER BY email_id').all().map(row=>row.email_id)).toEqual([12,13]);
-  expect(db.prepare('SELECT email_id,status FROM attachments').all()).toEqual([{email_id:12,status:'0'}]);
+  expect(db.prepare('SELECT email_id,status FROM attachments').all()).toEqual([{email_id:12,status:0}]);
   expect(remove.mock.calls.map(call=>call[1])).toEqual([['attachments/old']]);
  });
  it('preserves a shared object until its final active attachment reference expires',async()=>{
@@ -124,7 +168,7 @@ describe('Independent attachment retention',()=>{
   const first=await attService.purgeOlderThan(c,'2026-01-05');
   expect(first).toBe(2);
   expect(db.prepare('SELECT status FROM attachments WHERE att_id=1').get().status).toBe('purged');
-  expect(db.prepare('SELECT status FROM attachments WHERE att_id=3').get().status).toBe('0');
+  expect(db.prepare('SELECT status FROM attachments WHERE att_id=3').get().status).toBe(0);
   expect(remove).not.toHaveBeenCalled();
 
   const second=await attService.purgeOlderThan(c,'2026-01-20');
@@ -141,6 +185,6 @@ describe('Independent attachment retention',()=>{
   await expect(attService.removeByEmailIds(c,[1])).rejects.toThrow('temporary storage failure');
   await attService.removeByEmailIds(c,[1]);
   expect(remove.mock.calls.map(call=>call[1])).toEqual([['attachments/a'],['attachments/a']]);
-  expect(db.prepare('SELECT email_id,status FROM attachments').all()).toEqual([{email_id:2,status:'0'}]);
+  expect(db.prepare('SELECT email_id,status FROM attachments').all()).toEqual([{email_id:2,status:0}]);
  });
 });

@@ -14,6 +14,10 @@ import subWorkerService from '../../src/service/sub-worker-service';
 import bindingService from '../../src/service/oauth-binding-service';
 import attService from '../../src/service/att-service';
 import {senderStatistics} from '../../src/service/sender-statistics-service';
+import publicService from '../../src/service/public-service';
+import orm from '../../src/entity/orm';
+import {and,eq} from 'drizzle-orm';
+import {personalMailConditions} from '../../src/service/mail-filter-service';
 
 function d1(db) {
   const prepare = (sql, values = []) => ({
@@ -151,6 +155,28 @@ describe.skipIf(!DatabaseSync)('Admin user filters and connection metadata', () 
     expect(first.total).toBe(2); expect(second.total).toBe(2);
     expect(first.list[0].userId).not.toBe(second.list[0].userId);
     expect((await users({ email: 'alias@', provider: 'telegram' })).list.map(row => row.userId)).toEqual([2]);
+  });
+  it('searches long mailbox addresses and treats LIKE metacharacters literally', async () => {
+    const address = 'account-security-noreply@accountprotection.microsoft.com';
+    insert('account', { account_id: 2, user_id: 5, email: address, is_del: 0 });
+    insert('account', { account_id: 3, user_id: 4, email: address.replace('-', 'X'), is_del: 0 });
+    expect((await users({ email: address })).list.map(row => row.userId)).toEqual([5]);
+    const longSender = 'account-security-noreply@accountprotection.microsoft.com';
+    insert('email', { email_id: 50, user_id: 2, account_id: 1, type: 0, status: 0, is_del: 0, unread: 0, code: '', send_email: longSender, to_email: 'alias@example.com', subject: '50%_Sale', name: 'Sender', create_time: '2026-11-03 09:00:00' });
+    insert('email', { email_id: 51, user_id: 2, account_id: 1, type: 0, status: 0, is_del: 0, unread: 0, code: '', send_email: longSender.replace('security', 'securityX'), to_email: 'alias@example.com', subject: '50ZZSale', name: 'Sender', create_time: '2026-11-03 09:00:00' });
+    const exact = await mails({ type: 'all', sendEmail: longSender });
+    expect(exact.list.map(row => row.emailId)).toEqual([50]);
+    const personal = await orm(c).select({ emailId: email.emailId }).from(email).where(and(...personalMailConditions(c,
+      { keyword: longSender, searchType: 'all', type: 0, accountId: 1, allReceive: 1 }, 2))).all();
+    expect(personal.map(row => row.emailId)).toEqual([50]);
+    const literal = await mails({ type: 'all', subject: '%_' });
+    expect(literal.list.map(row => row.emailId)).toEqual([50]);
+    const direct = await orm(c).select({ emailId: email.emailId }).from(email).where(eq(email.sendEmail, longSender)).all();
+    expect(direct.map(row => row.emailId)).toEqual([50]);
+    const publicQuery = orm(c).select({ emailId: email.emailId }).from(email)
+      .where(publicService.mailSearchCondition(email.sendEmail, `%${longSender}%`));
+    const publicSearch = await publicQuery.all();
+    expect(publicSearch.map(row => row.emailId)).toEqual([50]);
   });
   it('rejects unsupported provider or role values', async () => {
     await expect(users({ provider: 'unknown' })).rejects.toMatchObject({ code: 400 });

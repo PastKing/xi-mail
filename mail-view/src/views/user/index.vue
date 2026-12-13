@@ -134,28 +134,19 @@
             :empty-text="first ? '' : null"
             :data="users"
             :preserve-expanded-content="preserveExpanded"
+            class="users-table"
             style="width: 100%;"
             ref="tableRef"
             @cell-contextmenu="handleContextmenu"
             :cell-class-name="cellClassName"
         >
-          <el-table-column :width="expandWidth" type="selection" :selectable="row => row.type !== 0" />
+          <el-table-column fixed="left" :width="expandWidth" type="selection" :selectable="row => row.type !== 0" />
           <el-table-column show-overflow-tooltip :tooltip-formatter="tableRowFormatter" :label="$t('tabEmailAddress')"
                            :min-width="emailWidth">
             <template #default="props">
               <div style="display: flex;gap: 5px">
                 <div class="email-row">{{ props.row.email }}</div>
               </div>
-            </template>
-          </el-table-column>
-          <el-table-column v-if="typeShow" :label="$t('adminProviderFilter')" min-width="125">
-            <template #default="props">
-              <div v-if="props.row.oauthBindings?.length" class="user-binding-icons">
-                <el-tooltip v-for="binding in props.row.oauthBindings" :key="binding.provider" :content="providerName(binding.provider) + (binding.displayName ? ' · ' + binding.displayName : '')">
-                  <button type="button" class="user-binding-button" :aria-label="$t('adminBindingDetails') + ' ' + providerName(binding.provider)" @click="openDetails(props.row)"><img :src="providerLogo(binding.provider)" :alt="providerName(binding.provider)" width="18" height="18" /></button>
-                </el-tooltip>
-              </div>
-              <span v-else class="user-binding-empty">{{ $t('oauthUnbound') }}</span>
             </template>
           </el-table-column>
           <el-table-column :formatter="formatterReceive" label-class-name="receive" column-key="receive"
@@ -193,7 +184,17 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column :label="$t('tabSetting')" :width="settingWidth">
+          <el-table-column :label="$t('adminProviderFilter')" min-width="125">
+            <template #default="props">
+              <div v-if="props.row.oauthBindings?.length" class="user-binding-icons">
+                <el-tooltip v-for="binding in props.row.oauthBindings" :key="binding.provider" :content="providerName(binding.provider) + (binding.displayName ? ' · ' + binding.displayName : '')">
+                  <button type="button" class="user-binding-button" :aria-label="$t('adminBindingDetails') + ' ' + providerName(binding.provider)" @click="openDetails(props.row)"><img :src="providerLogo(binding.provider)" :alt="providerName(binding.provider)" width="18" height="18" /></button>
+                </el-tooltip>
+              </div>
+              <span v-else class="user-binding-empty">{{ $t('oauthUnbound') }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column fixed="right" class-name="users-actions-column" :label="$t('tabSetting')" :width="settingWidth">
             <template #default="props">
               <el-button size="small" type="primary" v-if="(props.row.type === 0 && userStore.user.type !== 0)" >{{ $t('action') }}</el-button>
               <el-dropdown v-else >
@@ -1261,12 +1262,12 @@ adjustWidth()
 
 function adjustWidth() {
   const width = window.innerWidth
-  statusShow.value = width > 1090
-  createTimeShow.value = width > 1367
-  accountNumShow.value = width > 650
-  sendNumShow.value = width > 685
-  typeShow.value = width > 767
-  emailWidth.value = width > 480 ? 230 : null
+  statusShow.value = true
+  createTimeShow.value = true
+  accountNumShow.value = true
+  sendNumShow.value = true
+  typeShow.value = true
+  emailWidth.value = 230
   settingWidth.value = width < 480 ? (locale.value === 'en' ? 85 : 75) : null
   expandWidth.value = width < 480 ? 30 : 35
   pagerCount.value = width < 768 ? 7 : 11

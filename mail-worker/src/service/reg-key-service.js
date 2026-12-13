@@ -1,6 +1,6 @@
 import orm from '../entity/orm';
 import regKey from '../entity/reg-key';
-import { and, inArray, like, eq, desc, sql, or } from 'drizzle-orm';
+import { and, inArray, eq, desc, sql, or } from 'drizzle-orm';
 import roleService from './role-service';
 import BizError from '../error/biz-error';
 import { formatDetailDate, toUtc } from '../utils/date-uitil';
@@ -115,7 +115,9 @@ const regKeyService = {
 		let query = orm(c).select().from(regKey)
 
 		if (code) {
-			query = query.where(like(regKey.code, `${code}%`))
+			const prefix = String(code).trim();
+			if (prefix.length > 512) throw new BizError(t('paramsError'));
+			query = query.where(sql`substr(${regKey.code}, 1, length(${prefix})) = ${prefix}`)
 		}
 
 		const regKeyList = await query.orderBy(desc(regKey.regKeyId)).all();

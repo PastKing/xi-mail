@@ -7,6 +7,7 @@ import r2Service from './service/r2-service';
 import oauthService from "./service/oauth-service";
 import subWorkerService from './service/sub-worker-service';
 import securityRateLimit from './service/security-rate-limit-service';
+import sessionService from './service/session-service';
 import mailShare from './service/mail-share-service';
 import twoFactor from './service/two-factor-service';
 import { secureResponse } from './security/response-headers';
@@ -17,6 +18,12 @@ export default {
 	 async fetch(req, env, ctx) {
 
 		const url = new URL(req.url)
+		const localHost = url.hostname === 'localhost' || url.hostname.endsWith('.localhost')
+			|| url.hostname === '127.0.0.1' || url.hostname === '[::1]';
+		if (url.protocol === 'http:' && !localHost) {
+			url.protocol = 'https:';
+			return Response.redirect(url.toString(), 308);
+		}
 
 		if (url.pathname.startsWith('/api/')) {
 			url.pathname = url.pathname.replace('/api', '')
@@ -58,6 +65,7 @@ export default {
 		// 每分钟的 cron 只用于同步子 Worker 邮件，其余清理任务只在每日 cron 执行
 		if (c.cron === SUB_SYNC_CRON) return;
 		await securityRateLimit.cleanup({ env });
+		await sessionService.cleanupRevocations({ env });
 		await twoFactor.cleanup({ env });
 		await mailShare.cleanup({ env });
 

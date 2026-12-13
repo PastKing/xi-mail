@@ -121,7 +121,7 @@ const mailShare = {
   const attachments = (await c.env.db.prepare(`SELECT att.att_id AS attId,att.filename,att.size,att.mime_type AS mimeType,
    att.content_id AS contentId,att.type,att.key
    ${mailJoins} JOIN attachments att ON att.email_id=e.email_id AND att.account_id=e.account_id AND att.user_id=e.user_id
-   WHERE s.token_hash=? AND ${active} AND ${mailScope} AND e.email_id=? AND COALESCE(att.status,'0')='0' ORDER BY att.att_id`)
+   WHERE s.token_hash=? AND ${active} AND ${mailScope} AND e.email_id=? AND COALESCE(CAST(att.status AS TEXT),'0')='0' ORDER BY att.att_id`)
    .bind(digest, Date.now(), Number(emailId)).all()).results;
   for (const att of attachments) {
    // Do not publish permanent storage URLs for embedded images through the temporary share.
@@ -134,7 +134,7 @@ const mailShare = {
   if (!id(emailId) || !id(attId)) throw invalid();
   const att = await c.env.db.prepare(`SELECT att.key,att.filename ${mailJoins}
    JOIN attachments att ON att.email_id=e.email_id AND att.account_id=e.account_id AND att.user_id=e.user_id
-   WHERE s.token_hash=? AND ${active} AND ${mailScope} AND e.email_id=? AND att.att_id=? AND COALESCE(att.status,'0')='0'`)
+   WHERE s.token_hash=? AND ${active} AND ${mailScope} AND e.email_id=? AND att.att_id=? AND COALESCE(CAST(att.status AS TEXT),'0')='0'`)
    .bind(digest, Date.now(), Number(emailId), Number(attId)).first();
   if (!att) throw invalid();
   const response = await r2Service.toObjResp(c, att.key);

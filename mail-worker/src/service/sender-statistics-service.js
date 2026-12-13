@@ -32,10 +32,8 @@ export async function senderStatistics(c, params) {
     summaryQuery.leftJoin(user,eq(user.userId,email.userId));
     rowsQuery.leftJoin(user,eq(user.userId,email.userId));
   }
-  const [summary,list] = await Promise.all([
-    summaryQuery.where(and(...conditions)).get(),
-    rowsQuery.where(and(...conditions,sql`${address} is not null and ${address}<>''`))
-      .groupBy(address).orderBy(desc(count()),asc(address)).limit(size).offset((page-1)*size).all(),
-  ]);
+  const summary = await summaryQuery.where(and(...conditions)).get();
+  const list = await rowsQuery.where(and(...conditions,sql`${address} is not null and ${address}<>''`))
+    .groupBy(address).orderBy(desc(count()),asc(address)).limit(size).offset((page-1)*size).all();
   return { ...summary, list, page, size };
 }

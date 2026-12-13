@@ -20,6 +20,15 @@ function date(value) {
 }
 
 const textFilters = [['userEmail', user.email], ['name', email.name], ['subject', email.subject], ['sendEmail', email.sendEmail], ['toEmail', email.toEmail]];
+const isEmailSearch = value => typeof value === 'string' && value.length <= 320 && /^[^\s@]+@[^\s@]+$/.test(value.trim());
+
+function contains(column, value, key) {
+  if (value == null || value === '') return null;
+  const text = String(value);
+  if (text.length > 512) throw new BizError('Invalid mail filter', 400);
+  if (isEmailSearch(text) && ['userEmail', 'sendEmail'].includes(key)) return sql`${column} COLLATE NOCASE = ${text.trim()}`;
+  return sql`instr(lower(${column}), lower(${text})) > 0`;
+}
 
 export function hasAdminMailSearch(params) {
   return Boolean(params.senderExact || params.accountEmail || textFilters.some(([key]) => params[key]));
@@ -37,11 +46,16 @@ export function mailFilterConditions(c, params) {
     conditions.push(sql`lower(trim(${email.sendEmail})) = ${params.senderExact.trim().toLowerCase()}`);
   }
   for (const [key, column] of textFilters) {
-    if (params[key]) conditions.push(sql`${column} COLLATE NOCASE LIKE ${'%' + String(params[key]).slice(0, 512) + '%'}`);
+    const match = contains(column, params[key], key);
+    if (match) conditions.push(match);
   }
-  if (params.accountEmail) conditions.push(or(
-    sql`${email.toEmail} COLLATE NOCASE LIKE ${'%' + String(params.accountEmail).slice(0, 512) + '%'}`,
-    sql`${email.sendEmail} COLLATE NOCASE LIKE ${'%' + String(params.accountEmail).slice(0, 512) + '%'}`));
+  const accountEmailMatch = isEmailSearch(params.accountEmail)
+    ? sql`instr(lower(${email.toEmail}), lower(${String(params.accountEmail).trim()})) > 0`
+    : contains(email.toEmail, params.accountEmail);
+  const senderAccountEmailMatch = isEmailSearch(params.accountEmail)
+    ? sql`${email.sendEmail} COLLATE NOCASE = ${String(params.accountEmail).trim()}`
+    : contains(email.sendEmail, params.accountEmail);
+  if (accountEmailMatch && senderAccountEmailMatch) conditions.push(or(accountEmailMatch, senderAccountEmailMatch));
   if (params.deliveryStatus != null && params.deliveryStatus !== '') {
     const status = Number(params.deliveryStatus);
     if (![0, 1, 2, 3, 4, 5, 7, 8].includes(status)) throw new BizError('Invalid delivery status', 400);
@@ -66,14 +80,22 @@ export function personalMailConditions(c, params, userId) {
   const conditions = [eq(email.userId, userId), eq(email.isDel, 0), eq(email.type, type), ne(email.status, emailConst.status.SAVING)];
   if (!Number(params.allReceive)) conditions.push(eq(email.accountId, Number(params.accountId)));
   const keyword = String(params.keyword || '').trim();
-  if (keyword.length > 512) throw new BizError('Search text too long', 400);
+  if (keyword.length > 512) throw new BizError('Invalid mail filter', 400);
   const searchType = params.searchType || 'all';
   if (!['all','subject','sender','recipient','content'].includes(searchType)) throw new BizError('Invalid search type', 400);
   if (keyword) {
-    const pattern = '%' + keyword.replace(/[!%_]/g, '!$&') + '%';
-    const matches = column => sql`${column} COLLATE NOCASE LIKE ${pattern} ESCAPE '!'`;
+    const matches = column => sql`instr(lower(${column}), lower(${keyword})) > 0`;
     const fields = { subject: [email.subject], sender: [email.name,email.sendEmail], recipient: [email.toEmail,email.toName], content: [email.text,email.content] };
-    conditions.push(or(...(searchType === 'all' ? [email.subject,email.name,email.sendEmail,email.toEmail,email.text,email.content] : fields[searchType]).map(matches)));
+    if (isEmailSearch(keyword) && searchType !== 'content') {
+      const addressColumns = searchType === 'sender' ? [email.sendEmail]
+        : searchType === 'recipient' ? [email.toEmail]
+          : [email.sendEmail, email.toEmail];
+      conditions.push(or(...addressColumns.map(column => column === email.sendEmail
+        ? sql`${column} COLLATE NOCASE = ${keyword}`
+        : sql`instr(lower(${column}), lower(${keyword})) > 0`)));
+    } else {
+      conditions.push(or(...(searchType === 'all' ? [email.subject,email.name,email.sendEmail,email.toEmail,email.text,email.content] : fields[searchType]).map(matches)));
+    }
   }
   for (const key of ['unread','hasCode']) {
     const value = flag(params,key);

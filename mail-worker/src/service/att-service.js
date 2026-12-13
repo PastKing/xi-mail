@@ -262,7 +262,7 @@ const attService = {
 		while (true) {
 			const exclusions = excludedUserIds.length ? ' AND user_id NOT IN (SELECT value FROM json_each(?))' : '';
 			const rows = (await c.env.db.prepare(`SELECT att_id AS attId,email_id AS emailId,key FROM attachments
-				WHERE COALESCE(status,'0') IN ('0','purging') AND key GLOB 'attachments/*' AND create_time<?${filter}${exclusions} ORDER BY create_time,att_id LIMIT ${batchSize}`)
+				WHERE COALESCE(CAST(status AS TEXT),'0') IN ('0','purging') AND key GLOB 'attachments/*' AND create_time<?${filter}${exclusions} ORDER BY create_time,att_id LIMIT ${batchSize}`)
 				.bind(cutoff, ...(excludedUserIds.length ? [JSON.stringify(excludedUserIds)] : [])).all()).results || [];
 			if (!rows.length) break;
 			await this.purgeReferences(c, rows);
@@ -287,10 +287,10 @@ const attService = {
 		const ids = JSON.stringify(rows.map(row => row.attId));
 		const keys = JSON.stringify([...new Set(rows.map(row => row.key))]);
 		await c.env.db.prepare(`UPDATE attachments SET status='purging'
-			WHERE att_id IN (SELECT value FROM json_each(?)) AND COALESCE(status,'0')='0'`).bind(ids).run();
+			WHERE att_id IN (SELECT value FROM json_each(?)) AND COALESCE(CAST(status AS TEXT),'0')='0'`).bind(ids).run();
 		const unused = await c.env.db.prepare(`SELECT value AS key FROM json_each(?) AS candidate
 			WHERE value GLOB 'attachments/*' AND NOT EXISTS (
-				SELECT 1 FROM attachments a WHERE a.key=candidate.value AND COALESCE(a.status,'0')='0'
+				SELECT 1 FROM attachments a WHERE a.key=candidate.value AND COALESCE(CAST(a.status AS TEXT),'0')='0'
 			)`).bind(keys).all();
 		if (unused.results.length) await this.batchDelete(c, unused.results.map(row => row.key));
 		await c.env.db.prepare(`UPDATE attachments SET status='purged'
@@ -304,7 +304,7 @@ const attService = {
 			const {results:rows} = await c.env.db.prepare(`SELECT att_id AS attId,key,COALESCE(status,'0') AS status
 				FROM attachments WHERE ${fieldName} IN (SELECT value FROM json_each(?)) LIMIT 100`).bind(owners).all();
 			if (!rows.length) break;
-			const active = rows.filter(row => row.status === '0' || row.status === 'purging');
+			const active = rows.filter(row => row.status === '0' || row.status === 0 || row.status === 'purging');
 			if (active.length) await this.purgeReferences(c, active);
 			await c.env.db.prepare('DELETE FROM attachments WHERE att_id IN (SELECT value FROM json_each(?))')
 				.bind(JSON.stringify(rows.map(row => row.attId))).run();

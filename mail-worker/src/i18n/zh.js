@@ -11,6 +11,7 @@ const zh = {
 	kvBindingMissing: 'KV 数据库未绑定',
 	dbBindingMissing: 'D1 数据库未绑定',
 	serviceUnavailable: '服务异常，请稍后重试',
+	requestOriginInvalid: '请求来源不受信任，请从本站重新操作',
     shareUnavailable: '分享链接不可用', shareHoursInvalid: '有效期须为 1～168 的整数小时', shareLimit: '最多同时保留 10 个有效链接，请先撤销已有链接',
     transferUnavailable: '转移不可用，请检查双方权限、邮箱状态和接收方配额',
 	attachmentPolicyInvalid: '附件策略格式无效',

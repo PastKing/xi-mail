@@ -24,6 +24,8 @@ import cryptoUtils from '../../src/utils/crypto-utils';
 import jwtUtils from '../../src/utils/jwt-utils';
 import { email as emailTable } from '../../src/entity/email';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
+import { trustedStateChangeOrigin } from '../../src/security/response-headers';
+import { dbInit } from '../../src/init/init';
 import KvConst from '../../src/const/kv-const';
 
 function d1(db) {
@@ -357,6 +359,15 @@ describe.skipIf(!DatabaseSync)('Mailbox ownership and availability', () => {
     await accountService.setAllReceive(c, { accountId: 1 }, 10);
     expect(sql.prepare('SELECT all_receive FROM account').get().all_receive).toBe(1);
   });
+  it('keeps at most one default receiving mailbox under concurrent updates', async () => {
+    mailbox(1, 10, 'one@allowed.example'); mailbox(2, 10, 'two@allowed.example'); mailbox(3, 10, 'three@allowed.example');
+    await Promise.all([
+      accountService.setAllReceive(c, { accountId: 1 }, 10),
+      accountService.setAllReceive(c, { accountId: 2 }, 10),
+      accountService.setAllReceive(c, { accountId: 3 }, 10),
+    ]);
+    expect(sql.prepare('SELECT SUM(all_receive) AS count FROM account WHERE user_id=10').get().count).toBe(1);
+  });
   it('filters foreign mail in the query while preserving explicit all-mail permission', async () => {
     mailbox(1, 20, 'foreign@allowed.example'); mail(1, 1, 20);
     await expect(emailService.content(c, { emailId: 1 }, 10)).rejects.toMatchObject({ code: 404 });
@@ -372,10 +383,47 @@ describe.skipIf(!DatabaseSync)('Mailbox ownership and availability', () => {
   });
 });
 
+describe('State-changing request origin checks', () => {
+  it('accepts same-origin, configured extension and non-browser requests while rejecting foreign origins', () => {
+    const make = headers => new Request('https://mail.example/api/account/delete', { method: 'DELETE', headers });
+    expect(trustedStateChangeOrigin(make({ Origin: 'https://mail.example' }))).toBe(true);
+    expect(trustedStateChangeOrigin(make({ Origin: 'https://evil.example' }))).toBe(false);
+    expect(trustedStateChangeOrigin(make({ Origin: 'chrome-extension://abc' }), 'chrome-extension://abc')).toBe(true);
+    expect(trustedStateChangeOrigin(make({ Referer: 'https://evil.example/page' }))).toBe(false);
+    expect(trustedStateChangeOrigin(make({ Referer: 'https://mail.example/page' }))).toBe(true);
+    expect(trustedStateChangeOrigin(make({}))).toBe(true);
+    expect(trustedStateChangeOrigin(make({ Origin: 'null' }))).toBe(false);
+  });
+});
+
+describe.skipIf(!DatabaseSync)('Public initialization throttling', () => {
+  it('limits repeated initialization requests per Cloudflare client IP', async () => {
+    const initialize = vi.spyOn(dbInit, 'init').mockResolvedValue(new Response('ok'));
+    const request = () => worker.fetch(new Request('https://local.test/api/init/placeholder', {
+      headers: { 'CF-Connecting-IP': '192.0.2.55' },
+    }), c.env, {});
+    for (let attempt = 0; attempt < 10; attempt++) expect((await request()).status).toBe(200);
+    const limited = await request();
+    expect(limited.status).toBe(429);
+    expect(initialize).toHaveBeenCalledTimes(10);
+  });
+});
+
 describe.skipIf(!DatabaseSync)('Atomic login throttling and credential responses', () => {
   const requestPublicToken = body => worker.fetch(new Request('https://local.test/api/public/genToken', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.10' }, body: JSON.stringify(body),
   }), c.env, {});
+  it('rejects a revoked token even when an edge KV copy still lists it', async () => {
+    const token = 'revoked-session-token';
+    const authInfo = { tokens: [], sessions: {}, user: { userId: 10, email: 'user10@allowed.example' }, refreshTime: new Date().toISOString() };
+    sessionService.add(c, authInfo, token, 'password');
+    await sessionService.save(c, 10, authInfo);
+    const jwt = await jwtUtils.generateToken(c, { userId: 10, token });
+    await sessionService.recordRevoked(c, 10, [token]);
+    const response = await worker.fetch(new Request('https://local.test/api/my/sessions', { headers: { Authorization: jwt } }), c.env, {});
+    expect((await response.json()).code).toBe(401);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
   const publicCredentials = () => ({ email: c.env.admin, password: 'fixture-password' });
 
   it('requires a valid login Turnstile response before looking up credentials to issue a legacy token', async () => {
@@ -432,7 +480,16 @@ describe.skipIf(!DatabaseSync)('Atomic login throttling and credential responses
       'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin',
     })) expect(home.headers.get(key)).toBe(value);
     expect(home.headers.get('Content-Security-Policy')).toContain("script-src 'self' https://challenges.cloudflare.com");
+    const insecure = await worker.fetch(new Request('http://local.test/api/login?return=%2Finbox', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({email: 'private@example.test'}),
+    }), env, {});
+    expect(insecure.status).toBe(308);
+    const secureUrl = new URL(insecure.headers.get('Location'));
+    expect(secureUrl.protocol).toBe('https:');
+    expect(secureUrl.pathname).toBe('/api/login');
+    expect(secureUrl.search).toBe('?return=%2Finbox');
     const dev = await worker.fetch(new Request('http://localhost/'), env, {});
+    expect(dev.status).not.toBe(308);
     expect(dev.headers.get('Strict-Transport-Security')).toBeNull();
     for (const origin of ['https://local.test', 'https://frontend.example', 'https://frontend.example.invalid', 'null']) {
       const api = await worker.fetch(new Request('https://local.test/api/setting/clientConfig', {
@@ -576,10 +633,24 @@ describe.skipIf(!DatabaseSync)('Atomic login throttling and credential responses
     expect(count).toBe(1);
   });
   it('does not exempt lookalike public route prefixes from authentication', async () => {
-    for (const path of ['/login-anything', '/setting/websiteConfig-private', '/setting/clientConfig', '/webhooks-extra', '/public/genToken-extra']) {
+    for (const path of ['/login-anything', '/setting/websiteConfig-private', '/setting/clientConfig', '/webhooks-extra', '/public/genToken-extra', '/public/latestRelease-extra']) {
       const response = await worker.fetch(new Request('https://local.test/api' + path), c.env, {});
       expect((await response.json()).code).toBe(401);
     }
+  });
+  it('checks the latest release through GitHub redirects and caches only the validated tag', async () => {
+    const remote = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, {
+      status: 302, headers: { Location: 'https://github.com/PastKing/xi-mail/releases/tag/v3.6.18' },
+    }));
+    const request = () => worker.fetch(new Request('https://local.test/api/public/latestRelease'), c.env, {});
+    const first = await request();
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({ code: 200, data: { tag_name: 'v3.6.18' } });
+    expect(remote).toHaveBeenCalledExactlyOnceWith('https://github.com/PastKing/xi-mail/releases/latest', expect.objectContaining({redirect:'manual'}));
+    const second = await request();
+    expect(await second.json()).toMatchObject({ code: 200, data: { tag_name: 'v3.6.18' } });
+    expect(remote).toHaveBeenCalledTimes(1);
+    expect(values.get('github:xi-mail:latest-release')).toBe(JSON.stringify({ tag_name: 'v3.6.18' }));
   });
 });
 

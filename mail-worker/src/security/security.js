@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import userService from '../service/user-service';
 import permService from '../service/perm-service';
 import sessionService from '../service/session-service';
+import { trustedStateChangeOrigin } from './response-headers';
 import { t } from '../i18n/i18n'
 import app from '../hono/hono';
 
@@ -19,6 +20,7 @@ const publicExact = [
 	'/login/two-factor',
 	'/register',
 	'/setting/websiteConfig',
+	'/public/latestRelease',
 	'/webhooks',
 	'/public/genToken',
 ];
@@ -146,6 +148,10 @@ app.use('*', async (c, next) => {
 	if (!authInfo.tokens.includes(token) || sessionService.isExpired(authInfo, token)) {
 		throw new BizError(t('authExpired'), 401);
 	}
+	if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(c.req.method)
+		&& !trustedStateChangeOrigin(c.req.raw, c.env.CORS_ALLOWED_ORIGINS)) {
+		throw new BizError(t('requestOriginInvalid'), 403);
+	}
 
 	const permIndex = requirePerms.findIndex(item => {
 		return path.startsWith(item);
@@ -165,6 +171,9 @@ app.use('*', async (c, next) => {
 			throw new BizError(t('unauthorized'), 403);
 		}
 
+	}
+	if (await sessionService.isRevoked(c, userId, token, result.iatMs ?? result.iat * 1000)) {
+		throw new BizError(t('authExpired'), 401);
 	}
 
 	const refreshTime = dayjs(authInfo.refreshTime).startOf('day');

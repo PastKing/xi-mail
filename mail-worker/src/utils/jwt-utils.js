@@ -29,6 +29,7 @@ const jwtUtils = {
 			...payload,
 			purpose: 'session', aud: 'xi-mail', iss: 'xi-mail',
 			iat: now,
+			iatMs: Date.now(),
 			...(exp ? { exp } : {})
 		};
 
@@ -84,7 +85,9 @@ const jwtUtils = {
 			const now = Math.floor(Date.now() / 1000);
 			if (payload.purpose !== 'session' || payload.aud !== 'xi-mail' || payload.iss !== 'xi-mail'
 				|| !Number.isSafeInteger(payload.userId) || payload.userId <= 0 || typeof payload.token !== 'string' || !payload.token
-				|| !Number.isFinite(payload.iat) || payload.iat > now + 60 || !Number.isFinite(payload.exp)
+				|| !Number.isFinite(payload.iat) || payload.iat > now + 60
+				|| (payload.iatMs !== undefined && (!Number.isSafeInteger(payload.iatMs) || payload.iatMs > Date.now() + 60000 || payload.iatMs < payload.iat * 1000))
+				|| !Number.isFinite(payload.exp)
 				|| payload.exp <= now || payload.exp <= payload.iat) return null;
 
 			return payload;

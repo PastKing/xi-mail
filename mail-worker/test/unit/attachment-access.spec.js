@@ -12,13 +12,13 @@ import attService from '../../src/service/att-service';
 let db,env,values,permissions;
 const sid='private-test-session',secret='attachment-access-test-secret-with-strong-length';
 function adapter(sql) {
- const prepare=(query,args=[])=>({bind:(...args)=>prepare(query,args),first:async()=>sql.prepare(query).get(...args)||null,all:async()=>({results:sql.prepare(query).all(...args)})});
- return {prepare};
+ const prepare=(query,args=[])=>({bind:(...args)=>prepare(query,args),first:async()=>sql.prepare(query).get(...args)||null,all:async()=>({results:sql.prepare(query).all(...args)}),run:async()=>sql.prepare(query).run(...args)});
+ return {prepare,withSession(){return this},async batch(statements){return statements.map(statement=>statement.run())}};
 }
 const ctx=(id=1)=>({env,req:{url:'https://local.test/api/email/content'},get:k=>k==='token'?sid:k==='user'?{userId:id}:undefined});
 beforeEach(async()=>{
  db=new DatabaseSync(':memory:');
- db.exec(`CREATE TABLE user(user_id INTEGER,email TEXT,status INTEGER,is_del INTEGER);CREATE TABLE account(account_id INTEGER,user_id INTEGER,is_del INTEGER);CREATE TABLE email(email_id INTEGER,user_id INTEGER,account_id INTEGER,type INTEGER,is_del INTEGER);CREATE TABLE attachments(att_id INTEGER,key TEXT,email_id INTEGER,user_id INTEGER,account_id INTEGER,status TEXT DEFAULT '0');
+ db.exec(`CREATE TABLE user(user_id INTEGER,email TEXT,status INTEGER,is_del INTEGER);CREATE TABLE account(account_id INTEGER,user_id INTEGER,is_del INTEGER);CREATE TABLE email(email_id INTEGER,user_id INTEGER,account_id INTEGER,type INTEGER,is_del INTEGER);CREATE TABLE attachments(att_id INTEGER,key TEXT,email_id INTEGER,user_id INTEGER,account_id INTEGER,status INTEGER DEFAULT 0);
  INSERT INTO account VALUES(100,1,0),(200,2,0);
  INSERT INTO user VALUES(1,'one@example.test',0,0),(2,'two@example.test',0,0),(3,'admin@example.test',0,0);
  INSERT INTO email VALUES(10,1,100,0,0),(20,2,200,0,0),(30,1,100,1,0);
@@ -39,6 +39,7 @@ describe('Private attachment ownership and session boundaries',()=>{
   expect((await request(path)).status).toBe(401);expect(r2.toObjResp).not.toHaveBeenCalled();
  });
  it('allows the owner, denies another user and inconsistent attachment ownership',async()=>{
+  expect(db.prepare('SELECT typeof(status) AS value FROM attachments WHERE att_id=1').get().value).toBe('integer');
   expect((await request('/api/oss/attachments/one.png',1)).status).toBe(200);
   expect((await request('/attachments/two.png',1)).status).toBe(404);
   expect((await request('/api/oss/attachments/bad-owner.png',1)).status).toBe(404);

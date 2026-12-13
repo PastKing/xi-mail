@@ -6,7 +6,7 @@ import emailService from './email-service';
 import orm from '../entity/orm';
 import account from '../entity/account';
 import { and, asc, eq, gt, inArray, count, sql, ne, or, lt, desc } from 'drizzle-orm';
-import {accountConst, isDel, settingConst} from '../const/entity-const';
+import {isDel, settingConst} from '../const/entity-const';
 import settingService from './setting-service';
 import turnstileService from './turnstile-service';
 import roleService from './role-service';
@@ -334,14 +334,16 @@ const accountService = {
 	},
 
 	async setAllReceive(c, params, userId) {
-		let a = null
-		const { accountId } = params;
-		const accountRow = await this.selectOwnedById(c, accountId, userId);
-		if (!accountRow) {
-			return;
-		}
-		await orm(c).update(account).set({ allReceive: accountConst.allReceive.CLOSE }).where(eq(account.userId, userId)).run();
-		await orm(c).update(account).set({ allReceive: accountRow.allReceive ? 0 : 1 }).where(and(eq(account.accountId, accountId), eq(account.userId, userId))).run();
+		const accountId = verifyUtils.positiveId(params?.accountId);
+		if (!accountId) return;
+		await c.env.db.prepare(`UPDATE account
+			SET all_receive = CASE
+				WHEN account_id = ? THEN CASE WHEN all_receive != 0 THEN 0 ELSE 1 END
+				ELSE 0
+			END
+			WHERE user_id = ? AND EXISTS (
+				SELECT 1 FROM account target WHERE target.account_id = ? AND target.user_id = ? AND target.is_del = 0
+			)`).bind(accountId, userId, accountId, userId).run();
 	},
 
 	async cancelTop(c, params, userId) {

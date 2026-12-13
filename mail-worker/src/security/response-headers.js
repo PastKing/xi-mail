@@ -36,3 +36,14 @@ export function allowedApiOrigin(origin, requestOrigin, configuredOrigins) {
     return origin;
   }
 }
+
+export function trustedStateChangeOrigin(request, configuredOrigins) {
+  let source = request.headers.get('Origin');
+  if (source === 'null') return false;
+  if (!source) {
+    const referer = request.headers.get('Referer');
+    if (!referer) return true;
+    try { source = new URL(referer).origin; } catch { return false; }
+  }
+  return allowedApiOrigin(source, new URL(request.url).origin, configuredOrigins) === source;
+}

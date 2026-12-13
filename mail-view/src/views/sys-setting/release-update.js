@@ -25,15 +25,18 @@ export async function checkReleaseUpdate() {
   if (checking || Date.now() < nextCheck) return
   checking = true
   try {
-    const response = await fetch('https://api.github.com/repos/PastKing/xi-mail/releases/latest', {
+    const response = await fetch('/api/public/latestRelease', {
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
       signal: AbortSignal.timeout(8000)
     })
     if (!response.ok) throw new Error('Release check unavailable')
-    releaseStatus.value = compareRelease(await response.json())
+    const payload = await response.json()
+    if (payload?.code !== 200 || !payload.data?.tag_name) throw new Error('Release check unavailable')
+    releaseStatus.value = compareRelease(payload.data)
     nextCheck = Date.now() + 30 * 60_000
   } catch {
+    releaseStatus.value = {kind: 'unavailable', version: ''}
     nextCheck = Date.now() + 60_000
   } finally {
     checking = false

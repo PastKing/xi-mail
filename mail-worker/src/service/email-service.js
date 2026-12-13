@@ -2,7 +2,7 @@ import orm from '../entity/orm';
 import email from '../entity/email';
 import { emailBriefColumns, applyMailPreviews } from '../lib/email-list-columns';
 import { attConst, emailConst, isDel, settingConst } from '../const/entity-const';
-import { and, desc, eq, gt, inArray, lt, count, asc, sql, ne, or, like, lte, gte } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, lt, count, asc, sql, ne, or, lte, gte } from 'drizzle-orm';
 import { star } from '../entity/star';
 import settingService from './setting-service';
 import accountService from './account-service';
@@ -111,9 +111,9 @@ const emailService = {
 			query.orderBy(desc(email.emailId));
 		}
 
-		const listQuery = query.limit(size).all();
+		let list = await query.limit(size).all();
 
-		const totalQuery = skipStats ? Promise.resolve(null) : orm(c).select({ total: count() }).from(email)
+		const totalRow = skipStats ? null : await orm(c).select({ total: count() }).from(email)
 			.innerJoin(
 				account,
 				eq(account.accountId, email.accountId)
@@ -125,7 +125,7 @@ const emailService = {
 				)
 		).get();
 
-		const latestEmailQuery = skipStats ? Promise.resolve(null) : orm(c).select({
+		let latestEmail = skipStats ? null : await orm(c).select({
 			emailId: email.emailId,
 			accountId: email.accountId,
 			userId: email.userId
@@ -134,8 +134,6 @@ const emailService = {
 				...filters, eq(account.isDel,0)
 			))
 			.orderBy(desc(email.emailId)).limit(1).get();
-
-		let [list, totalRow, latestEmail] = await Promise.all([listQuery, totalQuery, latestEmailQuery]);
 
 		list = list.map(item => ({
 			...item,
@@ -813,8 +811,10 @@ const emailService = {
 			.where(and(cursorFilter, ...filters))
 			.orderBy(ascending ? asc(email.emailId) : desc(email.emailId))
 			.limit(countFromPage ? size + 1 : size).all();
-		const totalQuery = skipStats || countFromPage ? null : countQuery.where(and(...filters)).get();
-		const latestEmailQuery = skipStats ? null : db.select({
+		const list = await listQuery;
+		let totalRow = null;
+		if (!skipStats && !countFromPage) totalRow = await countQuery.where(and(...filters)).get();
+		const latest = skipStats ? null : await db.select({
 			emailId: email.emailId,
 			accountId: email.accountId,
 			userId: email.userId
@@ -824,18 +824,15 @@ const emailService = {
 				ne(email.status, emailConst.status.SAVING)
 			))
 			.orderBy(desc(email.emailId)).limit(1).get();
-
-		const [list, totalRow, latest] = await Promise.all([listQuery, totalQuery, latestEmailQuery]);
 		let total = totalRow?.total ?? null;
 		if (countFromPage) {
 			// A short first page already contains every match, including an empty result.
 			if (list.length <= size) total = list.length;
 			else list.pop();
 		}
-		const [overflowTotal] = await Promise.all([
-			countFromPage && total === null ? countQuery.where(and(...filters)).get() : null,
-			this.emailAddAtt(c, list)
-		]);
+		let overflowTotal = null;
+		if (countFromPage && total === null) overflowTotal = await countQuery.where(and(...filters)).get();
+		await this.emailAddAtt(c, list);
 		const latestEmail = latest ?? (skipStats ? null : { emailId: 0, accountId: 0, userId: 0 });
 
 		return { list, total: total ?? overflowTotal?.total ?? null, latestEmail };
@@ -968,27 +965,19 @@ const emailService = {
 	},
 
 	async batchDelete(c, params) {
-		let { sendName, sendEmail, toEmail, subject, startTime, endTime, type  } = params
-
-		let right = type === 'left' || type === 'include'
-		let left = type === 'include'
-
-		const conditions = []
-
-		if (sendName) {
-			conditions.push(like(email.name,`${left ? '%' : ''}${sendName}${right ? '%' : ''}`))
-		}
-
-		if (subject) {
-			conditions.push(like(email.subject,`${left ? '%' : ''}${subject}${right ? '%' : ''}`))
-		}
-
-		if (sendEmail) {
-			conditions.push(like(email.sendEmail,`${left ? '%' : ''}${sendEmail}${right ? '%' : ''}`))
-		}
-
-		if (toEmail) {
-			conditions.push(like(email.toEmail,`${left ? '%' : ''}${toEmail}${right ? '%' : ''}`))
+		const { sendName, sendEmail, toEmail, subject, startTime, endTime, type } = params;
+		const conditions = [];
+		// D1 limits LIKE patterns; even a valid address can exceed the limit.
+		// Treat '%' and '_' literally in every deletion mode.
+		for (const [column, value] of [[email.name, sendName], [email.subject, subject], [email.sendEmail, sendEmail], [email.toEmail, toEmail]]) {
+			if (!value) continue;
+			if (String(value).length > 512) throw new BizError(t('paramsError'));
+			if (type === 'left' || type === 'include') {
+				const position = sql`instr(lower(${column}), lower(${value}))`;
+				conditions.push(type === 'left' ? sql`${position} = 1` : sql`${position} > 0`);
+			} else {
+				conditions.push(sql`${column} COLLATE NOCASE = ${value}`);
+			}
 		}
 
 		if (startTime && endTime) {
@@ -1000,17 +989,22 @@ const emailService = {
 			return;
 		}
 
-		const emailIdsRow = await orm(c).select({emailId: email.emailId}).from(email).where(conditions.length > 1 ? and(...conditions) : conditions[0]).all();
-
-		const emailIds = emailIdsRow.map(row => row.emailId);
-
-		if (emailIds.length === 0){
-			return;
+		// Walk down from the first match so newly arrived mail is never included.
+		const batchSize = 1000;
+		let before;
+		while (true) {
+			const rows = await orm(c).select({emailId: email.emailId}).from(email)
+				.where(and(...conditions, before === undefined ? undefined : lt(email.emailId, before)))
+				.orderBy(desc(email.emailId)).limit(batchSize).all();
+			if (!rows.length) break;
+			const ids = rows.map(row => row.emailId);
+			await attService.removeByEmailIds(c, ids);
+			const targets = sql`(SELECT value FROM json_each(${JSON.stringify(ids)}))`;
+			await orm(c).delete(star).where(sql`${star.emailId} IN ${targets}`).run();
+			await orm(c).delete(email).where(sql`${email.emailId} IN ${targets}`).run();
+			if (rows.length < batchSize) break;
+			before = ids[ids.length - 1];
 		}
-
-		await attService.removeByEmailIds(c, emailIds);
-
-		await orm(c).delete(email).where(conditions.length > 1 ? and(...conditions) : conditions[0]).run();
 	},
 
 	async physicsDeleteByAccountId(c, accountId) {

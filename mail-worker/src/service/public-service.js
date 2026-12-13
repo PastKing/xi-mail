@@ -21,6 +21,39 @@ import { assertStrongPassword } from '../utils/password-policy';
 import { checkPasswordLogin, recordPasswordLoginFailure } from './password-login-policy';
 
 const publicService = {
+	mailSearchCondition(column, value) {
+		if (typeof value !== 'string') throw new BizError(t('paramsError'));
+		const pattern = value.trim();
+		if (!pattern) return sql`1=1`;
+		if (pattern.length > 512) throw new BizError(t('paramsError'));
+		const emailField = column === email.toEmail || column === email.sendEmail;
+		const isAddress = text => text.length <= 320 && !text.includes('%') && /^[^\s@]+@[^\s@]+$/.test(text);
+		if (emailField && isAddress(pattern)) return column === email.sendEmail
+			? sql`${column} COLLATE NOCASE = ${pattern}`
+			: sql`instr(lower(${column}), lower(${pattern})) > 0`;
+		if (emailField && pattern.length > 2 && pattern.startsWith('%') && pattern.endsWith('%') && isAddress(pattern.slice(1, -1))) {
+			const address = pattern.slice(1, -1);
+			return column === email.sendEmail
+				? sql`${column} COLLATE NOCASE = ${address}`
+				: sql`instr(lower(${column}), lower(${address})) > 0`;
+		}
+		// Keep short legacy LIKE patterns compatible. D1 rejects longer patterns;
+		// translate common long address searches to native string operations.
+		if (new TextEncoder().encode(pattern).length <= 48) return sql`${column} COLLATE NOCASE LIKE ${pattern}`;
+		if (!pattern.includes('%')) return sql`${column} COLLATE NOCASE = ${pattern}`;
+		if (pattern.startsWith('%') && pattern.endsWith('%') && pattern.length > 2) {
+			return sql`instr(lower(${column}), lower(${pattern.slice(1, -1)})) > 0`;
+		}
+		if (pattern.endsWith('%') && !pattern.startsWith('%')) {
+			const prefix = pattern.slice(0, -1);
+			return sql`substr(lower(${column}), 1, length(${prefix})) = lower(${prefix})`;
+		}
+		if (pattern.startsWith('%') && !pattern.endsWith('%')) {
+			const suffix = pattern.slice(1);
+			return sql`substr(lower(${column}), -length(${suffix})) = lower(${suffix})`;
+		}
+		throw new BizError(t('paramsError'));
+	},
 
 	async emailList(c, params) {
 
@@ -58,23 +91,23 @@ const publicService = {
 		let conditions = []
 
 		if (toEmail) {
-			conditions.push(sql`${email.toEmail} COLLATE NOCASE LIKE ${toEmail}`)
+			conditions.push(this.mailSearchCondition(email.toEmail, toEmail))
 		}
 
 		if (sendEmail) {
-			conditions.push(sql`${email.sendEmail} COLLATE NOCASE LIKE ${sendEmail}`)
+			conditions.push(this.mailSearchCondition(email.sendEmail, sendEmail))
 		}
 
 		if (sendName) {
-			conditions.push(sql`${email.name} COLLATE NOCASE LIKE ${sendName}`)
+			conditions.push(this.mailSearchCondition(email.name, sendName))
 		}
 
 		if (subject) {
-			conditions.push(sql`${email.subject} COLLATE NOCASE LIKE ${subject}`)
+			conditions.push(this.mailSearchCondition(email.subject, subject))
 		}
 
 		if (content) {
-			conditions.push(sql`${email.content} COLLATE NOCASE LIKE ${content}`)
+			conditions.push(this.mailSearchCondition(email.content, content))
 		}
 
 		if (type || type === 0) {

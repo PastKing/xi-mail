@@ -8,6 +8,7 @@ import starSchemaService from '../service/star-schema-service';
 import { ensureFeaturePermissions } from '../service/feature-permission-service';
 import mailShare from '../service/mail-share-service';
 import { ensureAnalysisIndexes } from '../service/mail-index-service';
+import sessionService from '../service/session-service';
 
 const dbInit = {
 	async init(c) {
@@ -19,6 +20,7 @@ const dbInit = {
 		}
 
 		await this.intDB(c);
+		await sessionService.ensureRevocationSchema(c);
 		await this.v1_1DB(c);
 		await this.v1_2DB(c);
 		await this.v1_3DB(c);

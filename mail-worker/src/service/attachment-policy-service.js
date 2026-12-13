@@ -73,7 +73,7 @@ const attachmentPolicy = {
 
 	async usage(c) {
 		const row = await c.env.db.prepare(`SELECT COUNT(*) AS fileCount, COALESCE(SUM(fileSize),0) AS bytes
-			FROM (SELECT key, MAX(COALESCE(size,0)) AS fileSize FROM attachments WHERE COALESCE(status,'0')='0' GROUP BY key)`).first();
+			FROM (SELECT key, MAX(COALESCE(size,0)) AS fileSize FROM attachments WHERE COALESCE(CAST(status AS TEXT),'0')='0' GROUP BY key)`).first();
 		return { attachmentFileCount: Number(row?.fileCount || 0), attachmentStorageBytes: Number(row?.bytes || 0) };
 	},
 

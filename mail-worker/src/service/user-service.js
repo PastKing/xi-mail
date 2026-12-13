@@ -4,10 +4,8 @@ import accountEntity from '../entity/account';
 import settingService from './setting-service';
 import orm from '../entity/orm';
 import user from '../entity/user';
-import { and, asc, count, desc, eq, inArray, sql, ne, exists, notExists, getTableColumns } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, sql, ne, exists, notExists, getTableColumns, or } from 'drizzle-orm';
 import { emailConst, isDel, roleConst, userConst } from '../const/entity-const';
-import kvConst from '../const/kv-const';
-import KvConst from '../const/kv-const';
 import cryptoUtils from '../utils/crypto-utils';
 import emailService from './email-service';
 import dayjs from 'dayjs';
@@ -38,11 +36,9 @@ const userService = {
 			throw new BizError(t('authExpired'), 401);
 		}
 
-		let [account, roleRow, permKeys] = await Promise.all([
-			accountService.selectByEmailIncludeDel(c, userRow.email),
-			roleService.selectById(c, userRow.type),
-			userRow.email === c.env.admin ? Promise.resolve(['*']) : permService.userPermKeys(c, userId)
-		]);
+		let account = await accountService.selectByEmailIncludeDel(c, userRow.email);
+		const roleRow = await roleService.selectById(c, userRow.type);
+		const permKeys = userRow.email === c.env.admin ? ['*'] : await permService.userPermKeys(c, userId);
 
 		// A login address is not proof of a hosted mailbox. Never create one during login.
 		if (account && (account.userId !== userId || account.isDel !== isDel.NORMAL)) account = null;
@@ -99,9 +95,10 @@ const userService = {
 		if (!await cryptoUtils.verifyPassword(params?.oldPassword, userRow.salt, userRow.password)) {
 			throw new BizError(t('IncorrectPwd'));
 		}
+		assertStrongPassword(params?.password);
+		await sessionService.revokeOthers(c, userId, userContext.getToken(c));
 		await this.resetPassword(c, params, userId);
 		await securityRateLimit.clear(c, 'pwd-change', String(userId));
-		await sessionService.revokeOthers(c, userId, userContext.getToken(c));
 	},
 
 	selectByEmail(c, email) {
@@ -152,13 +149,14 @@ const userService = {
 	},
 
 	async delete(c, userId) {
+		await sessionService.revokeAll(c, userId);
 		await orm(c).update(user).set({ isDel: isDel.DELETE }).where(eq(user.userId, userId)).run();
-		await c.env.kv.delete(kvConst.AUTH_INFO + userId)
 	},
 
 	async physicsDelete(c, params) {
 		let { userIds } = params;
 		userIds = userIds.split(',').map(Number);
+		for (const userId of userIds) await sessionService.revokeAll(c, userId);
 		await accountService.physicsDeleteByUserIds(c, userIds);
 		await oauthService.deleteByUserIds(c, userIds);
 		await orm(c).delete(user).where(inArray(user.userId, userIds)).run();
@@ -204,20 +202,17 @@ const userService = {
 
 
 		if (email) {
-			// Search by primary email OR by any sub-account email they own
-			const accountMatches = await orm(c)
-				.select({ userId: accountEntity.userId })
-				.from(accountEntity)
-				.where(sql`${accountEntity.email} COLLATE NOCASE LIKE ${'%' + email + '%'}`)
-				.all();
-			const accountUserIds = [...new Set(accountMatches.map(a => a.userId))];
-			if (accountUserIds.length > 0) {
-				conditions.push(
-					sql`(${user.email} COLLATE NOCASE LIKE ${'%' + email + '%'} OR ${user.userId} IN (${sql.raw(accountUserIds.join(','))}))`
-				);
-			} else {
-				conditions.push(sql`${user.email} COLLATE NOCASE LIKE ${'%' + email + '%'}`);
-			}
+			const search = String(email).trim();
+			if (search.length > 512) throw new BizError(t('paramsError'));
+			const exactEmail = search.length <= 320 && /^[^\s@]+@[^\s@]+$/.test(search);
+			const accountMatch = orm(c).select({ one: sql`1` }).from(accountEntity).where(and(
+				eq(accountEntity.userId, user.userId),
+				exactEmail ? sql`${accountEntity.email} COLLATE NOCASE = ${search}` : sql`instr(lower(${accountEntity.email}), lower(${search})) > 0`
+			));
+			conditions.push(or(
+				exactEmail ? sql`${user.email} COLLATE NOCASE = ${search}` : sql`instr(lower(${user.email}), lower(${search})) > 0`,
+				exists(accountMatch)
+			));
 		}
 
 
@@ -333,13 +328,17 @@ const userService = {
 	async setPwd(c, params) {
 
 		const { password, userId } = params;
+		assertStrongPassword(password);
+		await sessionService.revokeAll(c, userId);
 		await this.resetPassword(c, { password }, userId);
-		await c.env.kv.delete(KvConst.AUTH_INFO + userId);
 	},
 
 	async setStatus(c, params) {
 
 		const { status, userId } = params;
+		if (status === userConst.status.BAN) {
+			await sessionService.revokeAll(c, userId);
+		}
 
 		await orm(c)
 			.update(user)
@@ -347,18 +346,15 @@ const userService = {
 			.where(eq(user.userId, userId))
 			.run();
 
-		if (status === userConst.status.BAN) {
-			await c.env.kv.delete(KvConst.AUTH_INFO + userId);
-		}
 	},
 
 	async batchSetStatus(c, params) {
 		const { userIds, status } = params;
 		const ids = (typeof userIds === 'string' ? userIds.split(',') : userIds).map(Number);
-		await orm(c).update(user).set({ status }).where(inArray(user.userId, ids)).run();
 		if (status === userConst.status.BAN) {
-			await Promise.all(ids.map(uid => c.env.kv.delete(KvConst.AUTH_INFO + uid)));
+			for (const uid of ids) await sessionService.revokeAll(c, uid);
 		}
+		await orm(c).update(user).set({ status }).where(inArray(user.userId, ids)).run();
 	},
 
 	async batchRestore(c, params) {
