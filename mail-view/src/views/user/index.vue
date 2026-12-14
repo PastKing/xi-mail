@@ -1,32 +1,8 @@
 <template>
   <div class="user-box">
     <div class="header-actions">
-      <div class="user-filters">
-        <div class="search">
-          <el-input v-model="params.email" class="search-input" :placeholder="$t('searchByEmail')" @keyup.enter="search" >
-          </el-input>
-        </div>
-        <el-select v-model="params.status" :aria-label="$t('adminStatusFilter')" class="status-select" @change="search">
-          <template #prefix>
-            <span class="status-label-full">{{ $t('adminStatusFilter') }}</span>
-            <span class="status-label-short">{{ $t('userStatusShort') }}</span>
-          </template>
-          <el-option :key="-1" :label="$t('all')" :value="-1"/>
-          <el-option :key="0" :label="$t('active')" :value="0"/>
-          <el-option :key="1" :label="$t('banned')" :value="1"/>
-          <el-option :key="-2" :label="$t('deleted')" :value="-2"/>
-        </el-select>
-        <el-select v-model="params.roleId" :aria-label="$t('adminRoleFilter')" :placeholder="$t('adminAllRoles')" class="role-filter" @change="search" filterable>
-          <el-option :label="$t('adminAllRoles')" value="" />
-          <el-option :label="$t('admin')" :value="0" />
-          <el-option v-for="role in roleList" :key="role.roleId" :label="role.name" :value="role.roleId" />
-        </el-select>
-        <el-select v-model="params.provider" :aria-label="$t('adminProviderFilter')" :placeholder="$t('adminAllProviders')" class="provider-filter" @change="search">
-          <el-option :label="$t('adminAllProviders')" value="" />
-          <el-option :label="$t('adminHasBindings')" value="bound" />
-          <el-option :label="$t('adminNoBindings')" value="unbound" />
-          <el-option v-for="provider in OAUTH_PROVIDERS" :key="provider.id" :label="provider.name" :value="provider.id" />
-        </el-select>
+      <div class="search">
+        <el-input v-model="params.email" class="search-input" :placeholder="$t('searchByEmail')" @keyup.enter="search" />
       </div>
       <div class="user-tools page-action-strip">
         <el-tooltip :content="$t('addUser')" placement="top">
@@ -67,7 +43,7 @@
           </el-tooltip>
           <el-tooltip :content="$t('batchRestore')" placement="top">
             <button type="button" class="xi-icon-button" :aria-label="$t('batchRestore')" @click="batchRestoreUsers" >
-              <Icon icon="mingcute:restore-line" width="18" height="18" />
+              <Icon :icon="restoreUserIcon" width="18" height="18" />
             </button>
           </el-tooltip>
           <el-tooltip :content="$t('delete')" placement="top">
@@ -104,7 +80,7 @@
               </el-dropdown-item>
               <el-dropdown-item @click="batchRestoreUsers">
                 <div class="user-menu-item">
-                  <Icon icon="mingcute:restore-line" width="18" height="18" />
+                  <Icon :icon="restoreUserIcon" width="18" height="18" />
                   <span>
                     {{ $t('batchRestore') }}
                   </span>
@@ -149,14 +125,14 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column :formatter="formatterReceive" label-class-name="receive" column-key="receive"
+          <el-table-column :formatter="formatterReceive" label-class-name="receive" column-key="receive" filter-class-name="user-list-filter"
                            :filtered-value="filteredValue" :filters="filters" :width="receiveWidth"
                            :label="$t('tabReceived')"
                            prop="receiveEmailCount"/>
-          <el-table-column :formatter="formatterSend" label-class-name="send" column-key="send"
+          <el-table-column :formatter="formatterSend" label-class-name="send" column-key="send" filter-class-name="user-list-filter"
                            :filtered-value="filteredValue" :filters="filters" v-if="sendNumShow" :label="$t('tabSent')"
                            prop="sendEmailCount"/>
-          <el-table-column :formatter="formatterAccount" label-class-name="account" column-key="account"
+          <el-table-column :formatter="formatterAccount" label-class-name="account" column-key="account" filter-class-name="user-list-filter"
                            :filtered-value="filteredValue" :filters="filters" v-if="accountNumShow"
                            :label="$t('tabMailboxes')"
                            prop="accountCount"/>
@@ -170,21 +146,30 @@
               {{ props.row.activeTime ? tzDayjs(props.row.activeTime).format('YYYY-MM-DD HH:mm') : $t('neverLogin') }}
             </template>
           </el-table-column>
-          <el-table-column v-if="statusShow" min-width="60px" :label="$t('tabStatus')" prop="status">
+          <el-table-column v-if="statusShow" min-width="84" :label="$t('tabStatus')" prop="status"
+                           column-key="status" :filters="statusFilters"
+                           :filtered-value="selectedFilters.status" label-class-name="user-filter-heading"
+                           filter-class-name="user-list-filter">
             <template #default="props">
               <el-tag disable-transitions v-if="props.row.isDel === 1" type="info">{{ $t('deleted') }}</el-tag>
               <el-tag disable-transitions v-else-if="props.row.status === 0" type="primary">{{ $t('active') }}</el-tag>
               <el-tag disable-transitions v-else-if="props.row.status === 1" type="danger">{{ $t('banned') }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column v-if="typeShow" :label="$t('tabRole')" min-width="140" prop="type">
+          <el-table-column v-if="typeShow" :label="$t('tabRole')" min-width="140" prop="type"
+                           column-key="roleId" :filters="roleFilters"
+                           :filtered-value="selectedFilters.roleId" label-class-name="user-filter-heading"
+                           filter-class-name="user-list-filter">
             <template #default="props">
               <div class="type">
                 {{ toRoleName(props.row.type) }}
               </div>
             </template>
           </el-table-column>
-          <el-table-column :label="$t('adminProviderFilter')" min-width="125">
+          <el-table-column :label="$t('adminProviderFilter')" min-width="125"
+                           column-key="provider" :filters="providerFilters"
+                           :filtered-value="selectedFilters.provider" label-class-name="user-filter-heading"
+                           filter-class-name="user-list-filter">
             <template #default="props">
               <div v-if="props.row.oauthBindings?.length" class="user-binding-icons">
                 <el-tooltip v-for="binding in props.row.oauthBindings" :key="binding.provider" :content="providerName(binding.provider) + (binding.displayName ? ' · ' + binding.displayName : '')">
@@ -496,7 +481,7 @@
 </template>
 
 <script setup>
-import {defineOptions, h, reactive, ref, watch} from 'vue'
+import {computed, defineOptions, h, reactive, ref, watch} from 'vue'
 import {
   userList,
   userDelete,
@@ -529,6 +514,15 @@ defineOptions({
 })
 
 const {t, locale} = useI18n();
+const restoreUserIcon = {
+  width: 24,
+  height: 24,
+  body: `<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 3v5h5M3 8a10 10 0 1 1-.8 6"/>
+    <circle cx="12" cy="10" r="2.5"/>
+    <path d="M7.5 17a5 5 0 0 1 9 0"/>
+  </g>`
+}
 const providerName = id => OAUTH_PROVIDERS.find(provider => provider.id === id)?.name || id
 const providerLogo = id => OAUTH_PROVIDERS.find(provider => provider.id === id)?.logo
 const roleStore = useRoleStore()
@@ -608,6 +602,21 @@ const settingLoading = ref(false)
 const tableLoading = ref(true)
 let userListRequest = 0
 const roleList = reactive([])
+const statusFilters = computed(() => [
+  { text: t('active'), value: '0' },
+  { text: t('banned'), value: '1' },
+  { text: t('deleted'), value: '-2' },
+])
+const roleFilters = computed(() => [
+  { text: t('admin'), value: '0' },
+  ...roleList.map(role => ({ text: role.name, value: String(role.roleId) })),
+])
+const providerFilters = OAUTH_PROVIDERS.map(({ name, id }) => ({ text: name, value: id }))
+const selectedFilters = computed(() => ({
+  status: params.status === -1 ? [] : String(params.status).split(','),
+  roleId: params.roleId === '' ? [] : String(params.roleId).split(','),
+  provider: params.provider ? params.provider.split(',') : [],
+}))
 const accountList = reactive([])
 const accountParams = reactive({
   size: 10,
@@ -628,9 +637,14 @@ if (paramsStar) {
   params.size = localParams.size
   params.timeSort = localParams.timeSort
   params.loginSort = localParams.loginSort || 0
-  params.status = localParams.status
+  params.status = localParams.status ?? -1
   params.roleId = localParams.roleId ?? ''
-  params.provider = localParams.provider || ''
+  const savedProviders = localParams.provider || ''
+  params.provider = savedProviders.split(',').filter(id => providerFilters.some(item => item.value === id)).join(',')
+  if (params.provider !== savedProviders) {
+    params.num = 1
+    localStorage.setItem('user-params', JSON.stringify(params))
+  }
 }
 
 watch(() => params, () => {
@@ -770,11 +784,16 @@ function getAccountList(loading = false) {
 }
 
 function tableFilter(e) {
-
-  if (e.send) filterItem.send = e.send
-  if (e.account) filterItem.account = e.account
-  if (e.receive) filterItem.receive = e.receive
-
+  if (e.status) params.status = e.status.join(',') || -1
+  else if (e.roleId) params.roleId = e.roleId.join(',')
+  else if (e.provider) params.provider = e.provider.join(',')
+  else {
+    if (e.send) filterItem.send = e.send
+    if (e.account) filterItem.account = e.account
+    if (e.receive) filterItem.receive = e.receive
+    return
+  }
+  search()
 }
 
 function formatterSend(e) {
@@ -1236,7 +1255,7 @@ function getUserList(loading = true) {
   tableLoading.value = loading
   const newParams = {...params}
 
-  if (newParams.status === -2) {
+  if (String(newParams.status) === '-2') {
     delete newParams.status
     newParams.isDel = 1
   }
@@ -1290,6 +1309,20 @@ function adjustWidth() {
 
 .el-table-filter__content {
   min-width: 0;
+}
+
+.el-table-filter.user-list-filter {
+  /* 横向滚动后，弹层定位时不能撑宽页面并触发表格重新布局。 */
+  position: fixed !important;
+}
+.user-list-filter .el-table-filter__wrap {
+  max-height: min(280px, 50dvh);
+  max-width: calc(100vw - 32px);
+  overscroll-behavior: contain;
+}
+.user-list-filter .el-checkbox__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 </style>
 <style lang="scss" scoped>
@@ -1369,24 +1402,18 @@ function adjustWidth() {
   }
 }
 
-.user-filters, .user-tools, .user-batch-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.user-tools, .user-batch-tools { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; }
 .user-tools { gap: var(--mobile-toolbar-gap, 4px); }
 .user-batch-tools { gap: 4px; padding-left: 8px; margin-left: 4px; border-left: 1px solid var(--el-border-color-lighter); }
 .user-batch-menu { display: none; }
-.status-label-short { display: none; }
 .user-menu-item { display: flex; align-items: center; gap: 8px; }
 .user-batch-trigger { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border: 1px solid var(--el-border-color); border-radius: 6px; background: var(--el-bg-color); color: var(--el-text-color-regular); font: inherit; font-size: 13px; cursor: pointer; }
 .user-batch-trigger:focus-visible { outline: 2px solid var(--el-color-primary-light-5); outline-offset: 1px; }
 @media (max-width: 767px) {
-  .status-label-full { display: none; }
-  .status-label-short { display: inline; }
   .header-actions { display: flex; flex-direction: column; align-items: stretch; padding: 12px; gap: 10px; }
-  .user-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-  .user-filters .search { grid-column: 1 / -1; }
-  .header-actions .search-input, .user-filters .status-select, .user-filters .role-filter, .user-filters .provider-filter { width: 100%; }
-  .user-filters .provider-filter { grid-column: 1 / -1; }
-  .header-actions .search :deep(.el-input__wrapper), .user-filters :deep(.el-select__wrapper) { min-height: 36px; }
-  .user-tools { flex-wrap: nowrap; padding-top: 8px; border-top: 1px solid var(--el-border-color-lighter); }
+  .header-actions .search-input { width: 100%; }
+  .header-actions .search :deep(.el-input__wrapper) { min-height: 36px; }
+  .user-tools { flex-wrap: nowrap; }
   .user-batch-tools { display: none; }
   .user-batch-menu { display: inline-flex; margin-left: auto; }
 }
@@ -1471,14 +1498,6 @@ function adjustWidth() {
   text-overflow: ellipsis;
 }
 
-.status-select {
-  width: 168px;
-  :deep(.el-select__wrapper) {
-    min-height: 28px;
-  }
-}
-.role-filter { width: 150px; }
-.provider-filter { width: 155px; }
 .user-binding-icons { display: flex; align-items: center; gap: 5px; }
 .user-binding-button { display: grid; place-items: center; width: 28px; height: 28px; padding: 4px; background: var(--el-fill-color-light); border: 1px solid var(--el-border-color-lighter); border-radius: 7px; cursor: pointer; }
 .user-binding-button:hover, .user-binding-button:focus-visible { border-color: var(--el-color-primary); outline: none; }
@@ -1596,15 +1615,7 @@ function adjustWidth() {
   text-overflow: clip;
 }
 
-:deep(.receive .cell) {
-  white-space: nowrap;
-}
-
-:deep(.send .cell) {
-  white-space: nowrap;
-}
-
-:deep(.account .cell) {
+:deep(.users-table th:is(.receive, .send, .account, .user-filter-heading) .cell) {
   white-space: nowrap;
 }
 
@@ -1615,7 +1626,7 @@ function adjustWidth() {
   }
 }
 
-:deep(.el-table th.el-table__cell>.cell.highlight) {
+:deep(.users-table th.el-table__cell > .cell.highlight) {
   color: #909399;
 }
 

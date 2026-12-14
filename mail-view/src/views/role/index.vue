@@ -1,17 +1,18 @@
 <template>
   <div class="perm-box">
     <div class="header-actions page-action-strip">
-      <el-tooltip :content="$t('addItem')" placement="bottom" :trigger-keys="[]"><button type="button" class="xi-icon-button" :aria-label="$t('addItem')" @click="openAddRole"><Icon icon="mingcute:add-line" width="18" height="18" /></button></el-tooltip>
+      <el-tooltip v-if="hasPerm('role:add')" :content="$t('addItem')" placement="bottom" :trigger-keys="[]"><button type="button" class="xi-icon-button" :aria-label="$t('addItem')" @click="openAddRole"><Icon icon="mingcute:add-line" width="18" height="18" /></button></el-tooltip>
       <el-tooltip :content="$t('refresh')" placement="bottom" :trigger-keys="[]"><button type="button" class="xi-icon-button" :aria-label="$t('refresh')" @click="refresh"><Icon icon="mingcute:refresh-2-line" width="18" height="18" /></button></el-tooltip>
     </div>
-    <el-scrollbar class="perm-scrollbar">
+    <el-scrollbar class="perm-scrollbar" @scroll="closeRoleMenu">
       <div class="loading" :class="tableLoading ? 'loading-show' : 'loading-hide'"
            :style="first ? 'background: transparent' : ''">
         <loading/>
       </div>
 
       <!-- 桌面端：表格 -->
-      <el-table v-if="!isMobile" :data="roles" style="height: 100%;" :empty-text="''">
+      <el-table v-if="!isMobile" :data="roles" style="height: 100%;" :empty-text="''"
+                @cell-contextmenu="onRoleContext" :row-class-name="roleRowClass">
         <el-table-column width="10"/>
         <el-table-column :label="$t('role')" prop="name" min-width="200">
           <template #default="props">
@@ -28,16 +29,12 @@
             <div class="description"><span>{{ props.row.description }}</span></div>
           </template>
         </el-table-column>
-        <el-table-column :label="$t('tabSetting')" width="90">
+        <el-table-column v-if="canManageRoles" :label="$t('tabSetting')" width="90">
           <template #default="props">
             <el-dropdown trigger="click">
               <el-button size="small" type="primary">{{ $t('action') }}</el-button>
               <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item @click="openRoleSet(props.row)">{{ $t('change') }}</el-dropdown-item>
-                  <el-dropdown-item @click="setDef(props.row)">{{ $t('default') }}</el-dropdown-item>
-                  <el-dropdown-item @click="delRole(props.row)">{{ $t('delete') }}</el-dropdown-item>
-                </el-dropdown-menu>
+                <RoleMenu :role="props.row" v-on="roleActions" />
               </template>
             </el-dropdown>
           </template>
@@ -46,7 +43,8 @@
 
       <!-- 移动端：卡片列表 -->
       <div v-else class="role-card-list">
-        <div v-for="row in roles" :key="row.roleId" class="role-card">
+        <div v-for="row in roles" :key="row.roleId" class="role-card"
+             :class="roleRowClass({row})" @contextmenu="openRoleMenu(row, $event)">
           <div class="role-card-main">
             <div class="role-card-name">
               <span>{{ row.name }}</span>
@@ -60,15 +58,11 @@
               <span v-if="row.description" class="meta-item meta-desc">{{ row.description }}</span>
             </div>
           </div>
-          <div class="role-card-actions">
+          <div v-if="canManageRoles" class="role-card-actions">
             <el-dropdown trigger="click">
               <el-button size="small" type="primary">{{ $t('action') }}</el-button>
               <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item @click="openRoleSet(row)">{{ $t('change') }}</el-dropdown-item>
-                  <el-dropdown-item @click="setDef(row)">{{ $t('default') }}</el-dropdown-item>
-                  <el-dropdown-item @click="delRole(row)">{{ $t('delete') }}</el-dropdown-item>
-                </el-dropdown-menu>
+                <RoleMenu :role="row" v-on="roleActions" />
               </template>
             </el-dropdown>
           </div>
@@ -76,6 +70,14 @@
         <div v-if="!tableLoading && roles.length === 0" class="role-empty">{{ $t('noMessagesFound') }}</div>
       </div>
     </el-scrollbar>
+    <el-dropdown v-if="canManageRoles" ref="contextMenu" virtual-triggering :virtual-ref="menuAnchor"
+                 trigger="contextmenu" placement="bottom-start" :show-arrow="false"
+                 :popper-options="{ modifiers: [{name:'offset', options:{offset:[0,0]}}] }"
+                 @visible-change="menuVisible = $event">
+      <template #dropdown>
+        <RoleMenu v-if="menuRole" :role="menuRole" contextual v-on="roleActions" />
+      </template>
+    </el-dropdown>
     <el-dialog top="5vh" class="dialog" v-model="roleFormShow" @closed="resetForm" :width="dialogWidth">
       <template #header>
         <span style="font-size: 18px">{{ dialogType.title }}</span>
@@ -195,6 +197,8 @@ import {Icon} from "@iconify/vue";
 import {defineOptions, nextTick, reactive, ref, computed} from "vue";
 import {roleAdd, roleDelete, rolePermTree, roleRoleList, roleSet, roleSetDef} from "@/request/role.js";
 import loading from '@/components/loading/index.vue';
+import RoleMenu from './RoleMenu.vue';
+import {hasPerm} from '@/perm/perm.js';
 import {useRoleStore} from "@/store/role.js";
 import {useUserStore} from "@/store/user.js";
 import {useSettingStore} from "@/store/setting.js";
@@ -212,6 +216,35 @@ const roleStore = useRoleStore();
 const roleFormShow = ref(false)
 const treeList = reactive([])
 const roles = ref([])
+const canManageRoles = computed(() => hasPerm('role:set') || hasPerm('role:delete'))
+const roleActions = { edit: openRoleSet, setDefault: setDef, remove: delRole }
+const contextMenu = ref(null)
+const menuRole = ref(null)
+const menuVisible = ref(false)
+const menuPosition = ref(new DOMRect())
+const menuAnchor = { getBoundingClientRect: () => menuPosition.value }
+
+function roleRowClass({row}) {
+  return menuVisible.value && row.roleId === menuRole.value?.roleId ? 'role-menu-active' : ''
+}
+
+function onRoleContext(row, column, cell, event) {
+  openRoleMenu(row, event)
+}
+
+async function openRoleMenu(role, event) {
+  if (!canManageRoles.value) return
+  event.preventDefault()
+  menuRole.value = role
+  menuPosition.value = new DOMRect(event.clientX, event.clientY)
+  await nextTick()
+  contextMenu.value?.handleOpen()
+}
+
+function closeRoleMenu() {
+  contextMenu.value?.handleClose()
+}
+
 const tree = ref({})
 const permLoading = ref(false)
 const tableLoading = ref(false)
@@ -278,6 +311,7 @@ function roleFormClick() {
 }
 
 function setDef(role) {
+  if (role.isDefault || !hasPerm('role:set')) return
   roleSetDef(role.roleId).then(() => {
     ElMessage({
       message: t('saveSuccessMsg'),
@@ -288,23 +322,23 @@ function setDef(role) {
   })
 }
 
-function delRole(role) {
-  ElMessageBox.confirm(t('delConfirm', {msg: role.name}), {
-    confirmButtonText: t('confirm'),
-    cancelButtonText: t('confirm'),
-    type: 'warning'
-  }).then(() => {
-    roleDelete(role.roleId).then(() => {
-      ElMessage({
-        message: t('copySuccessMsg'),
-        type: "success",
-        plain: true
-      })
-      getRoleList()
-      userStore.refreshUserList()
-      roleStore.refreshSelect()
+async function delRole(role) {
+  if (role.isDefault || !hasPerm('role:delete')) return
+  try {
+    await ElMessageBox.confirm(t('roleDeleteConfirm', {name: role.name}), {
+      confirmButtonText: t('confirm'),
+      cancelButtonText: t('cancel'),
+      type: 'warning'
     })
-  });
+  } catch (action) {
+    if (action === 'cancel' || action === 'close') return
+    throw action
+  }
+  await roleDelete(role.roleId)
+  ElMessage({message: t('delSuccessMsg'), type: 'success', plain: true})
+  getRoleList()
+  userStore.refreshUserList()
+  roleStore.refreshSelect()
 }
 
 function expandChange(e) {
@@ -423,8 +457,8 @@ function addRole() {
 
 
 function refresh() {
+  closeRoleMenu()
   tableLoading.value = true
-  roles.length = 0
   getRoleList()
 }
 
@@ -440,6 +474,7 @@ function getRoleList() {
 }
 
 function adjustWidth() {
+  closeRoleMenu()
   const w = window.innerWidth
   desShow.value = w > 767
   isMobile.value = w <= 640
@@ -473,6 +508,11 @@ window.onresize = () => {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.role-card.role-menu-active,
+:deep(.el-table tr.role-menu-active > td.el-table__cell) {
+  background: var(--el-color-primary-light-9);
 }
 
 .role-card {

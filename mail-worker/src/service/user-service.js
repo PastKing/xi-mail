@@ -26,6 +26,53 @@ import sessionService from './session-service';
 import securityRateLimit from './security-rate-limit-service';
 import { assertStrongPassword } from '../utils/password-policy';
 
+function filterValues(value, valid) {
+	if (value == null || value === '') return [];
+	const values = [...new Set(String(value).split(','))];
+	if (!values.every(valid)) throw new BizError(t('paramsError'), 400);
+	return values;
+}
+
+function userFilterConditions(c, { status, isDel: deleted, roleId, provider }) {
+	const conditions = [];
+	const statuses = filterValues(String(status) === '-1' ? '' : status, value => ['-2', '0', '1'].includes(value));
+	if (Number(deleted) === 1) {
+		conditions.push(eq(user.isDel, isDel.DELETE));
+	} else if (statuses.length) {
+		const activeStatuses = statuses.filter(value => value !== '-2').map(Number);
+		conditions.push(or(
+			statuses.includes('-2') ? eq(user.isDel, isDel.DELETE) : undefined,
+			activeStatuses.length ? and(eq(user.isDel, isDel.NORMAL), inArray(user.status, activeStatuses)) : undefined
+		));
+	}
+
+	const roles = filterValues(roleId, value => /^\d+$/.test(value) && Number.isSafeInteger(Number(value))).map(Number);
+	if (roles.length) {
+		const regularRoles = roles.filter(id => id !== 0);
+		// The configured administrator can also have an ordinary role in the database.
+		conditions.push(or(
+			roles.includes(0) ? eq(user.email, c.env.admin) : undefined,
+			regularRoles.length ? and(ne(user.email, c.env.admin),
+				sql`${user.type} IN (SELECT value FROM json_each(${JSON.stringify(regularRoles)}))`) : undefined
+		));
+	}
+
+	const providers = filterValues(provider, value =>
+		['bound', 'unbound'].includes(value) || OAUTH_PROVIDERS.some(item => item.id === value));
+	const bound = providers.includes('bound');
+	const unbound = providers.includes('unbound');
+	if (providers.length && !(bound && unbound)) {
+		const names = providers.filter(value => value !== 'unbound');
+		const binding = where => orm(c).select({ one: sql`1` }).from(oauthBinding)
+			.where(and(eq(oauthBinding.userId, user.userId), where));
+		conditions.push(or(
+			unbound ? notExists(binding()) : undefined,
+			names.length ? exists(binding(bound ? undefined : inArray(oauthBinding.provider, names))) : undefined
+		));
+	}
+	return conditions;
+}
+
 const userService = {
 
 	async loginUserInfo(c, userId) {
@@ -164,7 +211,7 @@ const userService = {
 
 	async list(c, params) {
 
-		let { num, size, email, timeSort, loginSort, status, roleId, provider } = params;
+		let { num, size, email, timeSort, loginSort } = params;
 		await oauthBindingService.ensure(c);
 
 		size = Math.min(50, Math.max(1, Math.floor(Number(size) || 15)));
@@ -177,29 +224,7 @@ const userService = {
 
 		num = (num - 1) * size;
 
-		const conditions = [];
-
-		if (Number(params.isDel) === 1 || Number(status) === -2) {
-			conditions.push(eq(user.isDel, isDel.DELETE));
-		} else if (status !== undefined && [0, 1].includes(Number(status))) {
-			conditions.push(eq(user.status, Number(status)));
-			conditions.push(eq(user.isDel, isDel.NORMAL));
-		}
-		if (roleId !== undefined && roleId !== '') {
-			const id = Number(roleId);
-			if (!Number.isSafeInteger(id) || id < 0) throw new BizError('Invalid role filter', 400);
-			conditions.push(id === 0 ? eq(user.email, c.env.admin) : and(eq(user.type, id), ne(user.email, c.env.admin)));
-		}
-		if (provider) {
-			const bindingConditions = [eq(oauthBinding.userId, user.userId)];
-			if (!['bound', 'unbound'].includes(provider)) {
-				if (!OAUTH_PROVIDERS.some(item => item.id === provider)) throw new BizError('Invalid provider filter', 400);
-				bindingConditions.push(eq(oauthBinding.provider, provider));
-			}
-			const bindingQuery = orm(c).select({ one: sql`1` }).from(oauthBinding).where(and(...bindingConditions));
-			conditions.push(provider === 'unbound' ? notExists(bindingQuery) : exists(bindingQuery));
-		}
-
+		const conditions = userFilterConditions(c, params);
 
 		if (email) {
 			const search = String(email).trim();

@@ -11,7 +11,7 @@
               <Icon icon="mingcute:git-branch-line" style="font-size: 20px" color="#1890FF"/>
             </template>
           </el-button>
-          <span v-if="releaseStatus.kind" class="settings-release-hint" :class="'is-' + releaseStatus.kind"><svg v-if="releaseStatus.kind !== 'unavailable'" viewBox="0 0 16 16" aria-hidden="true"><path v-if="releaseStatus.kind === 'ahead'" d="M8 1.5 15 14H1L8 1.5Z"/><path v-else d="M8 2v8m0 0 3-3m-3 3L5 7m-3 4v3h12v-3"/></svg>{{ $t(releaseStatus.kind === 'update' ? 'availableRelease' : releaseStatus.kind === 'ahead' ? 'currentAheadRelease' : releaseStatus.kind === 'unavailable' ? 'releaseCheckUnavailable' : 'releaseCurrent', {version: releaseStatus.version, current: currentVersion}) }}</span>
+          <ReleaseHint />
         </div>
         <div class="concerning-item">
           <span>{{ $t('community') }} : </span>
@@ -53,7 +53,7 @@
 import {defineOptions} from "vue";
 import {Icon} from "@iconify/vue";
 import {useI18n} from "vue-i18n";
-import {releaseStatus} from '../release-update.js';
+import ReleaseHint from '../components/ReleaseHint.vue';
 import {SYS_SETTING_VERSION} from "../use-sys-setting.js";
 
 defineOptions({

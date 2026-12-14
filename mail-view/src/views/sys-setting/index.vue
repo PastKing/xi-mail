@@ -25,7 +25,7 @@
               <div v-for="item in group.items" :key="item.key" class="settings-group-item" :data-setting-key="item.key" :data-expanded="layout === 'single' && openKeys.has(item.key)">
                 <button type="button" class="settings-entry" :aria-expanded="layout === 'single' ? openKeys.has(item.key) : undefined" @click="openItem(item)">
                   <span>
-                    <strong>{{ $t(item.title) }}<span v-if="item.id === 'about' && releaseStatus.kind" class="settings-release-hint" :class="'is-' + releaseStatus.kind"><svg v-if="releaseStatus.kind !== 'unavailable'" viewBox="0 0 16 16" aria-hidden="true"><path v-if="releaseStatus.kind === 'ahead'" d="M8 1.5 15 14H1L8 1.5Z"/><path v-else d="M8 2v8m0 0 3-3m-3 3L5 7m-3 4v3h12v-3"/></svg>{{ $t(releaseStatus.kind === 'update' ? 'availableRelease' : releaseStatus.kind === 'ahead' ? 'currentAheadRelease' : releaseStatus.kind === 'unavailable' ? 'releaseCheckUnavailable' : 'releaseCurrent', {version: releaseStatus.version, current: currentVersion}) }}</span></strong>
+                    <strong>{{ $t(item.title) }}<ReleaseHint v-if="item.id === 'about'" /></strong>
                     <small>{{ $t(item.description) }}</small>
                   </span>
                   <svg class="settings-entry-arrow" :class="{expanded:layout === 'single' && openKeys.has(item.key)}" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
@@ -52,8 +52,8 @@ import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter} from "vue-
 import loading from "@/components/loading/index.vue";
 import {useServerStore} from "@/store/server.js";
 import {useSysSetting} from "./use-sys-setting.js";
-import {releaseStatus, checkReleaseUpdate} from './release-update.js';
-import {SYS_SETTING_VERSION} from './use-sys-setting.js';
+import {checkReleaseUpdate} from './release-update.js';
+import ReleaseHint from './components/ReleaseHint.vue';
 import SettingsSearch from './components/settings-search.vue';
 import {ATTACHMENT_LIMIT_KEYS, SETTINGS_SEARCH_KEYS} from '@/config/settings-search.js';
 import {useI18n} from 'vue-i18n';
@@ -73,7 +73,6 @@ const layoutKey = 'xi-mail:system-settings-layout'
 let savedLayout = 'overview'
 try { if (localStorage.getItem(layoutKey) === 'single') savedLayout = 'single' } catch {}
 const layout = ref(savedLayout)
-const currentVersion = SYS_SETTING_VERSION
 watch(() => isOverview.value || layout.value === 'single' || route.name === 'sys-setting-about',
   visible => { if (visible) checkReleaseUpdate() }, {immediate:true})
 const openKeys = ref(new Set()), mountedKeys = ref(new Set())

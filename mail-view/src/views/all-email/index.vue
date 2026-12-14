@@ -71,14 +71,50 @@
           <template #reference><button type="button" class="mail-tool-button" :class="{ 'is-active': activeFilterCount }" :aria-label="$t('adminMailFilters')" :aria-expanded="showFilters" @click="openFilters"><Icon icon="mingcute:filter-line" width="18" height="18" /><span v-if="activeFilterCount" class="filter-count">{{ activeFilterCount }}</span></button></template>
           <div class="mail-filters">
             <strong>{{ $t('adminMailFilters') }}</strong>
-            <div class="mail-filter-field"><span>{{ $t('adminDateRange') }}</span><el-date-picker v-model="filterDates" type="daterange" value-format="YYYY-MM-DD" :start-placeholder="$t('adminStartDate')" :end-placeholder="$t('adminEndDate')" :editable="false" unlink-panels /></div>
-            <div class="mail-filter-field"><span>{{ $t('adminDeliveryStatus') }}</span><el-select :teleported="false" v-model="filterDraft.deliveryStatus"><el-option :label="$t('all')" value="" /><el-option v-for="status in deliveryStatuses" :key="status.value" :label="$t(status.label)" :value="status.value" /></el-select></div>
-            <div class="mail-filter-grid">
-              <div class="mail-filter-field"><span>{{ $t('adminAttachmentFilter') }}</span><el-select :teleported="false" v-model="filterDraft.hasAttachments"><el-option :label="$t('all')" value="" /><el-option :label="$t('adminWithAttachments')" value="1" /><el-option :label="$t('adminWithoutAttachments')" value="0" /></el-select></div>
-              <div class="mail-filter-field"><span>{{ $t('adminCodeFilter') }}</span><el-select :teleported="false" v-model="filterDraft.hasCode"><el-option :label="$t('all')" value="" /><el-option :label="$t('adminWithCode')" value="1" /><el-option :label="$t('adminWithoutCode')" value="0" /></el-select></div>
+            <div class="mail-filter-field">
+              <span>{{ $t('adminDateRange') }}</span>
+              <el-date-picker v-model="filterDates" type="daterange" value-format="YYYY-MM-DD"
+                              :teleported="false" popper-class="mail-filter-calendar"
+                              :start-placeholder="$t('adminStartDate')" :end-placeholder="$t('adminEndDate')"
+                              :editable="false" unlink-panels />
             </div>
-            <div class="mail-filter-field"><span>{{ $t('adminReadFilter') }}</span><el-select :teleported="false" v-model="filterDraft.unread"><el-option :label="$t('all')" value="" /><el-option :label="$t('adminUnread')" value="0" /><el-option :label="$t('adminRead')" value="1" /></el-select></div>
-            <div class="mail-filter-actions"><el-button size="small" @click="resetFilters">{{ $t('reset') }}</el-button><el-button size="small" type="primary" @click="applyFilters">{{ $t('adminApplyFilters') }}</el-button></div>
+            <div class="mail-filter-field">
+              <span>{{ $t('adminDeliveryStatus') }}</span>
+              <el-select v-model="filterDraft.deliveryStatus" :teleported="false" :empty-values="[null, undefined]">
+                <el-option :label="$t('all')" value="" />
+                <el-option v-for="status in deliveryStatuses" :key="status.value" :label="$t(status.label)" :value="status.value" />
+              </el-select>
+            </div>
+            <div class="mail-filter-grid">
+              <div class="mail-filter-field">
+                <span>{{ $t('adminAttachmentFilter') }}</span>
+                <el-select v-model="filterDraft.hasAttachments" :teleported="false" :empty-values="[null, undefined]">
+                  <el-option :label="$t('all')" value="" />
+                  <el-option :label="$t('adminWithAttachments')" value="1" />
+                  <el-option :label="$t('adminWithoutAttachments')" value="0" />
+                </el-select>
+              </div>
+              <div class="mail-filter-field">
+                <span>{{ $t('adminCodeFilter') }}</span>
+                <el-select v-model="filterDraft.hasCode" :teleported="false" :empty-values="[null, undefined]">
+                  <el-option :label="$t('all')" value="" />
+                  <el-option :label="$t('adminWithCode')" value="1" />
+                  <el-option :label="$t('adminWithoutCode')" value="0" />
+                </el-select>
+              </div>
+            </div>
+            <div class="mail-filter-field">
+              <span>{{ $t('adminReadFilter') }}</span>
+              <el-select v-model="filterDraft.unread" :teleported="false" :empty-values="[null, undefined]">
+                <el-option :label="$t('all')" value="" />
+                <el-option :label="$t('adminUnread')" value="0" />
+                <el-option :label="$t('adminRead')" value="1" />
+              </el-select>
+            </div>
+            <div class="mail-filter-actions">
+              <el-button @click="resetFilters">{{ $t('reset') }}</el-button>
+              <el-button type="primary" @click="applyFilters">{{ $t('adminApplyFilters') }}</el-button>
+            </div>
           </div>
         </el-popover>
         <el-tooltip :content="$t('senderStatistics')" placement="top" :trigger-keys="[]">
@@ -91,7 +127,7 @@
 <template #more-actions><el-dropdown-item @click="openSenderStatistics"><Icon icon="mingcute:chart-bar-line" width="18" height="18" />{{ $t('senderStatistics') }}</el-dropdown-item><el-dropdown-item @click="openBathDelete"><Icon icon="mingcute:broom-line" width="18" height="18" />{{ $t('batchDelete') }}</el-dropdown-item></template>
     </emailScroll>
     <SenderStatistics v-model="showSenderStatistics" :filters="statisticsFilters" @select="selectSender" />
-    <el-dialog v-model="showBathDelete" :title="$t('clearEmail')" width="335"
+    <el-dialog v-model="showBathDelete" :title="$t('clearEmail')" width="min(335px, calc(100vw - 24px))"
                @closed="closedClear">
       <div class="clear-email">
         <el-input v-model="clearParams.sendName" :placeholder="$t('sender')"/>
@@ -107,7 +143,7 @@
                         size="default"
         />
         <div class="clear-button">
-          <el-select v-model="clearParams.type" style="width: 200px">
+          <el-select v-model="clearParams.type">
             <el-option key="eq" :label="t('equal')" value="eq"/>
             <el-option key="left" :label="t('leading')" value="left"/>
             <el-option key="include" :label="t('include')" value="include"/>
@@ -492,6 +528,23 @@ async function latest() {
 <style>
 
 @media (max-width: 767px) {
+  .mail-filter-calendar .el-date-range-picker {
+    width: min(300px, calc(100vw - 24px));
+  }
+
+  .mail-filter-calendar .el-picker-panel__body {
+    display: block;
+    max-height: min(360px, 54dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .mail-filter-calendar .el-date-range-picker__content {
+    display: block;
+    box-sizing: border-box;
+    padding: 10px;
+  }
+
   .el-date-range-picker .el-picker-panel__body {
     min-width: auto;
 
@@ -647,12 +700,15 @@ async function latest() {
 }
 
 .clear-button {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 15px;
 
-  .el-button {
-    width: 100%;
+  .el-button,
+  :deep(.el-select__wrapper) {
+    height: var(--el-component-size);
+    font-size: var(--el-font-size-base);
+    font-weight: var(--el-font-weight-primary);
   }
 }
 
@@ -686,8 +742,9 @@ async function latest() {
   min-height: unset;
 }
 
-:deep(.el-date-editor.el-input__wrapper) {
-  width: 303px;
+.clear-email :deep(.el-date-editor.el-input__wrapper) {
+  width: 100%;
+  min-width: 0;
 }
 
 .icon {
@@ -703,5 +760,10 @@ async function latest() {
 .mail-filters .mail-filter-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 12px; }
 .mail-filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .mail-filter-actions { display: flex; justify-content: flex-end; }
+.mail-filter-actions .el-button {
+  height: 28px;
+  padding: 0 12px;
+  font-weight: 400;
+}
 .mail-filters :deep(.el-date-editor) { width: 100%; box-sizing: border-box; }
 </style>

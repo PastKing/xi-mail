@@ -178,7 +178,26 @@ describe.skipIf(!DatabaseSync)('Admin user filters and connection metadata', () 
     const publicSearch = await publicQuery.all();
     expect(publicSearch.map(row => row.emailId)).toEqual([50]);
   });
+  it('combines multiple statuses, roles and providers before counting and paging', async () => {
+    const query = {status: '0,1', roleId: '2,3', provider: 'telegram,nodeloc', size: 1};
+    const first = await users(query), second = await users({...query, num: 2});
+    expect(first.total).toBe(2);
+    expect(first.list.map(row => row.userId)).toEqual([3]);
+    expect(second.list.map(row => row.userId)).toEqual([2]);
+    expect((await users({status: '1,-2', roleId: '2,3'})).list.map(row => row.userId)).toEqual([4, 3]);
+    expect((await users({roleId: '0,3'})).list.map(row => row.userId)).toEqual([5, 3, 1]);
+    expect((await users({roleId: '2,3'})).total).toBe(4);
+  });
+  it('combines binding states with specific providers without duplicating accounts', async () => {
+    expect((await users({provider: 'unbound,nodeloc'})).list.map(row => row.userId)).toEqual([5, 4, 2, 1]);
+    expect((await users({provider: 'bound,nodeloc'})).total).toBe(2);
+    expect((await users({provider: 'bound,unbound'})).total).toBe(5);
+    expect((await users({isDel: 1, provider: 'unbound'})).list.map(row => row.userId)).toEqual([4]);
+  });
   it('rejects unsupported provider or role values', async () => {
+    await expect(users({status: '1,unknown'})).rejects.toMatchObject({code: 400});
+    await expect(users({roleId: '2,,3'})).rejects.toMatchObject({code: 400});
+    await expect(users({provider: 'bound,unknown'})).rejects.toMatchObject({code: 400});
     await expect(users({ provider: 'unknown' })).rejects.toMatchObject({ code: 400 });
     await expect(users({ roleId: 'bad' })).rejects.toMatchObject({ code: 400 });
   });

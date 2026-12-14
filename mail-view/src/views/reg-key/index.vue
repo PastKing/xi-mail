@@ -19,8 +19,8 @@
       <el-tooltip :content="$t('refresh')" placement="top">
         <button type="button" class="xi-icon-button" :aria-label="$t('refresh')" @click="refresh"><Icon icon="mingcute:refresh-2-line" width="18" height="18" /></button>
       </el-tooltip>
-      <el-tooltip :content="$t('clearUnused')" placement="top">
-        <button type="button" class="xi-icon-button" :aria-label="$t('clearUnused')" @click="clearNotUse"><Icon icon="mingcute:broom-line" width="18" height="18" /></button>
+      <el-tooltip :content="$t('clearUnavailableRegKeys')" placement="top">
+        <button type="button" class="xi-icon-button" :aria-label="$t('clearUnavailableRegKeys')" @click="clearNotUse"><Icon icon="mingcute:broom-line" width="18" height="18" /></button>
       </el-tooltip>
     </div>
 
@@ -312,21 +312,20 @@ function genCode() {
   addForm.code = generateRandomCode()
 }
 
-function clearNotUse() {
-  ElMessageBox.confirm(t('clearRegKey'), {
-    confirmButtonText: t('confirm'),
-    cancelButtonText: t('cancel'),
-    type: 'warning'
-  }).then(() => {
-    regKeyClearNotUse().then(() => {
-      ElMessage({
-        message: t('clearSuccess'),
-        type: 'success',
-        plain: true,
-      })
-      getList()
+async function clearNotUse() {
+  try {
+    await ElMessageBox.confirm(t('clearRegKey'), {
+      confirmButtonText: t('confirm'),
+      cancelButtonText: t('cancel'),
+      type: 'warning'
     })
-  });
+  } catch (action) {
+    if (action === 'cancel' || action === 'close') return
+    throw action
+  }
+  await regKeyClearNotUse()
+  ElMessage({ message: t('clearSuccess'), type: 'success', plain: true })
+  getList()
 }
 
 function submit() {
