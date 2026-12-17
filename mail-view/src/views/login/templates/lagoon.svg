@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#82d5ff"/><stop offset=".49" stop-color="#cef4ff"/>
+      <stop offset=".62" stop-color="#fff7df"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <linearGradient id="sea" x2=".05" y2="1">
+      <stop stop-color="#8ee5e8"/><stop offset=".55" stop-color="#56c6eb"/><stop offset="1" stop-color="#439be5"/>
+    </linearGradient>
+    <g id="cloud" fill="#fff">
+      <path d="M0 140c13-29 54-38 86-31 8-42 54-70 96-56 39-87 179-57 181 39 39-8 69 15 78 33l78 15Z"/>
+      <path d="M52 153h306l-50 5H33Zm309 15h89l51 3H352Z" opacity=".75"/>
+    </g>
+    <path id="gull" d="M0 3q20-8 31 8Q41-5 62 0 43 4 32 19 16 4 0 3Z" fill="#4b93bd"/>
+    <path id="glint" d="M0 0q33 3 65 0-21 9-65 0Z" fill="white"/>
+    <path id="star" d="M0-12Q1-1 9 0 1 1 0 12-1 1-9 0-1-1 0-12Z" fill="#fff"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1600v1000H0z"/>
+  <circle fill="#fffae7" opacity=".76" cx="1210" cy="155" r="83"/>
+  <use href="#cloud" transform="translate(-224 145) scale(1.16)" opacity=".77"/>
+  <use href="#cloud" transform="translate(600 64) scale(.4)" opacity=".65"/>
+  <use href="#cloud" transform="translate(1084 179) scale(1.42)" opacity=".68"/>
+  <use href="#cloud" transform="translate(500 355) scale(.94)" opacity=".52"/>
+  <use href="#cloud" transform="translate(-115 441) scale(.78)" opacity=".85"/>
+  <use href="#gull" transform="translate(326 166) rotate(-12) scale(.9)"/>
+  <use href="#gull" transform="translate(398 118) rotate(7) scale(.57)"/>
+  <use href="#gull" transform="translate(1356 320) rotate(14) scale(.67)"/>
+  <path fill="#c0e6de" d="M0 545q84-18 190 39l224 33H0ZM1105 625l132-36q112-39 189-28 95-55 174-58v130Z"/>
+  <path fill="#8dcfcd" d="M0 573q62-17 106 4t112 17l102 24H0ZM1298 625q79-33 146-31 70-41 156-51v83Z"/>
+  <path fill="url(#sea)" d="M0 613q189-5 517 2t701-1 382 0v386H0Z"/>
+  <path fill="#fff" opacity=".74" d="M0 612q252-4 460 1t492 0q-344 11-661 1L0 615Zm1160 1 440-3v6Z"/>
+  <g opacity=".76">
+    <use href="#glint" x="66" y="654"/><use href="#glint" x="222" y="703"/>
+    <use href="#glint" x="312" y="631"/><use href="#glint" x="650" y="677"/>
+    <use href="#glint" x="536" y="789"/><use href="#glint" x="584" y="772"/>
+    <use href="#glint" x="329" y="744"/><use href="#glint" x="761" y="716"/>
+    <use href="#glint" x="1380" y="683"/><use href="#glint" x="1499" y="635"/>
+    <use href="#glint" x="1476" y="759"/><use href="#glint" x="1290" y="794"/>
+    <use href="#star" x="188" y="659"/><use href="#star" x="394" y="795"/>
+    <use href="#star" x="721" y="641"/><use href="#star" x="1460" y="712"/>
+  </g>
+  <path fill="#b5f8f4" opacity=".48" d="M0 722Q99 766 226 752C505 721 600 921 1039 809q200-54 378-17l183-36v244H0Z"/>
+  <path fill="#ebffff" opacity=".56" d="M0 807c278 141 432-76 727 63 143 67 407-19 524-9q215 18 349-43v182H0Z"/>
+  <path fill="#e8fbff" d="M0 859q128 68 330 40c227-31 389 92 637 44s405 44 633-45v102H0Z"/>
+</svg>

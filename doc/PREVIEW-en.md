@@ -6,10 +6,20 @@ Back to [README](../README-en.md) · [中文](PREVIEW.md) · [Online preview](ht
 
 ## Login templates
 
-| Editorial | Night Post |
+Choose one of nine templates under **System Settings → Appearance → Login Template**.
+
+### Fat Fish
+
+![Fat Fish](images/template/FatFish.png)
+
+| Verse | Mail Crew |
 |:---:|:---:|
+| ![Verse](images/template/Verse.png) | ![Mail Crew](images/template/Crew.png) |
+| **Envelope** | **Postal Passport** |
+| ![Envelope](images/template/Envelope.png) | ![Postal Passport](images/template/Passport.png) |
+| **Editorial** | **Night Post** |
 | ![Editorial](images/template/Editorial.png) | ![Night Post](images/template/Window.png) |
-| **Composition** | **Minimal (original design)** |
+| **Composition** | **Minimal** |
 | ![Composition](images/template/Grid.png) | ![Minimal](images/template/Minimal.png) |
 
 ---

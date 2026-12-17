@@ -1,7 +1,7 @@
 <template>
   <el-config-provider :locale="elementLocale">
     <router-view />
-    <LanguageSwitcher v-if="!route.matched.some(item=>item.name==='layout')" floating />
+    <LanguageSwitcher v-if="route.name !== 'login' && !route.matched.some(item=>item.name==='layout')" floating />
   </el-config-provider>
 </template>
 <script setup>

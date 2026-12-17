@@ -1,5 +1,5 @@
 <template>
-  <div :class="['login-page', 'template-' + loginTemplate]" v-loading="oauthLoading" element-loading-text="登录中...">
+  <div :class="['login-page', 'template-' + loginTemplate]" v-loading="oauthLoading" :element-loading-text="$t('loadingIndicator')">
     <TwoFactorChallenge :challenge="twoFactorChallenge" @verified="finishTwoFactor" @cancel="twoFactorChallenge = ''" />
     <!-- Each scene has its own composition; authentication stays shared. -->
     <header v-if="loginTemplate === 'minimal'" class="minimal-masthead">
@@ -10,63 +10,47 @@
       <span class="minimal-edition">{{ $t('simpleAndFocused') }}</span>
     </header>
 
-    <section v-if="loginTemplate === 'editorial'" class="editorial-scene" aria-hidden="true">
-      <div class="editorial-masthead"><span>{{ settingStore.settings.title }}</span><span>EST. {{ new Date().getFullYear() }}</span></div>
-      <div class="editorial-copy">
-        <span class="editorial-kicker">PERSONAL CORRESPONDENCE</span>
-        <h2><span>{{ $t('editorialHeadlineFirst') }}</span><span>{{ $t('editorialHeadlineLast') }}<i>.</i></span></h2>
-        <p>{{ $t('editorialNote') }}</p>
-      </div>
-      <div class="editorial-art">
-        <span class="editorial-postmark">POST<br><b>XI—MAIL</b></span>
-        <div class="editorial-lines"><i></i><i></i><i></i><small>{{ $t('privateMailbox') }}</small></div>
-      </div>
-      <span class="editorial-bottom">XI / MAIL <i></i> {{ $t('editorialEdition') }}</span>
-    </section>
-
-    <div v-if="loginTemplate === 'window'" class="window-scene" aria-hidden="true">
-      <div class="window-moon"></div><div class="window-orbit"></div>
-      <span class="window-star star-one">+</span><span class="window-star star-two">+</span><span class="window-star star-three">·</span>
-      <div class="window-scene-note"><strong>NIGHT<br>POST.</strong><span>{{ $t('windowNote') }}</span></div>
-    </div>
-
-    <section v-if="loginTemplate === 'grid'" class="grid-banner" aria-hidden="true">
-      <div class="grid-wordmark"><span>XI / MAIL</span><h2>{{ settingStore.settings.title }}</h2><p>{{ $t('gridNote') }}</p></div>
-      <div class="grid-tiles"><i></i><i></i><i></i><i></i></div>
-    </section>
-
-    <!-- Envelope template: tactile mail piece and sliding registration letter -->
-    <section v-if="loginTemplate === 'envelope'" class="envelope-scene" aria-hidden="true">
-      <div class="envelope-return">
-        <BrandMark :size="23" />
-        <span>{{ settingStore.settings.title }}</span>
-      </div>
-      <div class="envelope-postmark">
-        <span>XI MAIL</span>
-        <b>{{ new Date().getFullYear() }}</b>
-      </div>
-      <div class="envelope-airmail"></div>
-      <p>{{ $t('envelopeNote') }}</p>
-    </section>
-
-    <!-- Passport template: postal identity booklet -->
-    <section v-if="loginTemplate === 'passport'" class="passport-scene" aria-hidden="true">
-      <div class="passport-number">XM · {{ new Date().getFullYear() }} · 09</div>
-      <div class="passport-stamp">
-        <BrandMark :size="33" />
-        <span>XI MAIL</span>
-      </div>
-      <div class="passport-route">
-        <i></i><span>{{ $t('passportRoute') }}</span><i></i>
-      </div>
-    </section>
-
-    <!-- Centered card -->
     <div class="card-wrapper">
-      <div v-if="loginTemplate === 'window'" class="window-bar" aria-hidden="true">
-        <span><Icon icon="mingcute:mail-line" width="14" height="14"/>{{ $t('windowAccess') }}</span><i></i>
+      <template v-if="loginTemplate === 'editorial'">
+        <header class="editorial-masthead">
+          <BrandMark :size="30" />
+          <h1>{{ settingStore.settings.title }}</h1>
+          <time>{{ editionDate }}</time>
+        </header>
+        <div class="editorial-print" aria-hidden="true"></div>
+      </template>
+      <div v-else-if="loginTemplate === 'window'" class="night-sky" aria-hidden="true"></div>
+      <div v-else-if="loginTemplate === 'grid'" class="grid-print" aria-hidden="true"></div>
+      <div v-else-if="loginTemplate === 'envelope'" class="envelope-pocket" aria-hidden="true">
+        <div class="wax-seal"><BrandMark :size="27" /></div>
       </div>
-      <div class="auth-card" :class="{ 'is-register': show !== 'login' }" v-motion :initial="{ opacity: 0, y: 24, scale: 0.98 }" :enter="{ opacity: 1, y: 0, scale: 1, transition: { duration: 400 } }">
+      <section v-else-if="loginTemplate === 'passport'" class="passport-cover">
+        <div class="passport-emblem"><BrandMark :size="34" /></div>
+        <h1>{{ settingStore.settings.title }}</h1>
+        <div class="passport-map" aria-hidden="true"></div>
+      </section>
+      <section v-else-if="loginTemplate === 'verse'" class="verse-panel" :class="{ 'is-register': show !== 'login' }">
+        <div class="scene-brand"><BrandMark :size="26" /><span>{{ settingStore.settings.title }}</span></div>
+        <div v-if="settingStore.settings.register === 0" class="verse-greeting">
+          <h1>{{ $t(show === 'login' ? 'noAccount' : 'hasAccount') }}</h1>
+          <button type="button" @click="show = show === 'login' ? 'register' : 'login'">
+            {{ $t(show === 'login' ? 'regSwitch' : 'loginSwitch') }}
+          </button>
+        </div>
+      </section>
+      <section v-else-if="loginTemplate === 'crew'" class="crew-panel">
+        <div class="scene-brand"><BrandMark :size="28" /><span>{{ settingStore.settings.title }}</span></div>
+        <MailCrew :privacy="showPwd || (show !== 'login' && showConfirmPwd)" />
+      </section>
+      <template v-else-if="loginTemplate === 'fatfish'">
+        <div class="fish-panel" aria-hidden="true"
+          :class="{ 'is-private': showPwd || (show !== 'login' && showConfirmPwd), 'is-busy': loginLoading || registerLoading || oauthLoading }">
+          <span class="fish-wave"></span><span class="fish-look"></span>
+          <span class="fish-hide"></span><span class="fish-rice"></span>
+        </div>
+        <FishCompanion />
+      </template>
+      <div ref="authCard" class="auth-card" :class="{ 'is-register': show !== 'login' }" v-motion :initial="{ opacity: 0, y: 24, scale: 0.98 }" :enter="{ opacity: 1, y: 0, scale: 1, transition: { duration: 400 } }">
         <!-- Logo + Title -->
         <div class="card-header">
           <div class="logo-icon">
@@ -76,12 +60,10 @@
         </div>
 
         <!-- Heading -->
-        <Transition name="hd" mode="out-in">
-          <div class="card-heading" :key="show">
-            <h2>{{ refinedTemplate ? (show === 'login' ? $t('authSignIn') : $t('authCreate')) : (show === 'login' ? $t('loginTitle') : $t('regTitle')) }}</h2>
-            <p>{{ show === 'login' ? $t('loginSubTitle') : $t('regSubTitle') }}</p>
-          </div>
-        </Transition>
+        <div class="card-heading">
+          <h2>{{ $t(show === 'login' ? 'authSignIn' : 'authCreate') }}</h2>
+          <p>{{ show === 'login' ? $t('loginSubTitle') : $t('regSubTitle') }}</p>
+        </div>
 
         <!-- Server selector (standalone mode with multiple servers) -->
         <div v-if="serverStore.isStandalone && serverStore.servers.length > 1" class="server-selector">
@@ -102,135 +84,133 @@
         </div>
 
         <!-- Forms -->
-        <Transition name="form" mode="out-in">
-          <!-- LOGIN -->
-          <div v-if="show === 'login'" key="login" class="fields login-fields">
-            <div class="field field-email">
-              <label>{{ $t('emailAccount') }}</label>
-              <div class="input-group" :class="{ 'has-suffix': showLoginSuffix }">
-                <div class="input-main">
-                  <Icon class="input-icon" icon="mingcute:mail-line" width="16" height="16" />
-                  <input v-model="form.email" type="text" autocomplete="off"
-                    :placeholder="(settingStore.settings.loginDomain === 0 && hasDomains) ? $t('loginAccountPlaceholder') : $t('emailAccount')" />
-                </div>
-                <div v-if="showLoginSuffix" class="input-suffix" @click.stop="openSelect">
-                  <span>{{ suffix }}</span>
-                  <Icon icon="mingcute:down-line" width="11" height="11" />
-                  <el-select v-if="show === 'login'" ref="mySelect" v-model="suffix" class="hidden-select" :popper-class="suffixPopperClass">
-                    <el-option v-for="d in domainList" :key="d" :label="d" :value="d" />
-                  </el-select>
-                </div>
+        <!-- LOGIN -->
+        <div v-if="show === 'login'" key="login" class="fields login-fields">
+          <div class="field field-email">
+            <label>{{ $t('emailAccount') }}</label>
+            <div class="input-group" :class="{ 'has-suffix': showLoginSuffix }">
+              <div class="input-main">
+                <Icon class="input-icon" icon="mingcute:mail-line" width="16" height="16" />
+                <input v-model="form.email" type="text" autocomplete="off"
+                  :placeholder="(settingStore.settings.loginDomain === 0 && hasDomains) ? $t('loginAccountPlaceholder') : $t('emailAccount')" />
+              </div>
+              <div v-if="showLoginSuffix" class="input-suffix" @click.stop="openSelect">
+                <span>{{ suffix }}</span>
+                <Icon icon="mingcute:down-line" width="11" height="11" />
+                <el-select v-if="show === 'login'" ref="mySelect" v-model="suffix" class="hidden-select" :popper-class="suffixPopperClass">
+                  <el-option v-for="d in domainList" :key="d" :label="d" :value="d" />
+                </el-select>
               </div>
             </div>
-
-            <div class="field field-password">
-              <label>{{ $t('password') }}</label>
-              <div class="input-main standalone">
-                <Icon class="input-icon" icon="mingcute:lock-line" width="16" height="16" />
-                <input v-model="form.password" :type="showPwd ? 'text' : 'password'" autocomplete="off" :placeholder="$t('password')" />
-                <button class="toggle-pwd" @click="showPwd = !showPwd" type="button" tabindex="-1">
-                  <Icon :icon="showPwd ? 'mingcute:eye-line' : 'mingcute:eye-close-line'" width="15" height="15" />
-                </button>
-              </div>
-            </div>
-
-            <div v-if="showLoginVerify">
-              <div ref="loginVerifyHost"></div>
-              <span v-if="loginVerifyError" class="err-text">{{ $t('verifyModuleFailed') }}</span>
-            </div>
-            <button class="primary-btn" @click="submit" :disabled="loginLoading">
-              <Icon v-if="loginLoading" icon="mingcute:loading-fill" class="spin" width="16" height="16" />
-              <span v-else>{{ $t('loginBtn') }}</span>
-            </button>
-
-            <template v-if="enabledOAuthProviders.length">
-              <div class="divider"><span>{{ $t('orDivider') }}</span></div>
-              <div class="social-providers" :style="{ '--provider-count': Math.min(enabledOAuthProviders.length, 3) }">
-                <button v-for="provider in enabledOAuthProviders" :key="provider.id" class="social-btn" :aria-label="$t('oauthSignInWith', { provider: provider.name })" :disabled="oauthLoading" @click="providerLogin(provider.id)">
-                  <img :src="provider.logo" alt="" width="18" height="18" />
-                  <span>{{ provider.name }}</span>
-                </button>
-              </div>
-            </template>
           </div>
 
-          <!-- REGISTER -->
-          <div v-else key="register" class="fields register-fields">
-            <div class="field field-email">
-              <label>{{ $t('emailAccount') }}</label>
-              <div class="input-group" :class="{ 'has-suffix': showRegisterSuffix }">
-                <div class="input-main">
-                  <Icon class="input-icon" icon="mingcute:mail-line" width="16" height="16" />
-                  <input v-model="registerForm.email" type="text" autocomplete="off"
-                    :placeholder="hasDomains ? 'username' : $t('emailAccount')" />
-                </div>
-                <div v-if="showRegisterSuffix" class="input-suffix" @click.stop="openSelect">
-                  <span>{{ suffix }}</span>
-                  <Icon icon="mingcute:down-line" width="11" height="11" />
-                  <el-select v-if="show !== 'login'" ref="mySelect" v-model="suffix" class="hidden-select" :popper-class="suffixPopperClass">
-                    <el-option v-for="d in domainList" :key="d" :label="d" :value="d" />
-                  </el-select>
-                </div>
-              </div>
+          <div class="field field-password">
+            <label>{{ $t('password') }}</label>
+            <div class="input-main standalone">
+              <Icon class="input-icon" icon="mingcute:lock-line" width="16" height="16" />
+              <input v-model="form.password" :type="showPwd ? 'text' : 'password'" autocomplete="off" :placeholder="$t('password')" />
+              <button class="toggle-pwd" @click="showPwd = !showPwd" type="button" tabindex="-1">
+                <Icon :icon="showPwd ? 'mingcute:eye-line' : 'mingcute:eye-close-line'" width="15" height="15" />
+              </button>
             </div>
-
-            <div class="field field-password">
-              <label>{{ $t('password') }}</label>
-              <div class="input-main standalone">
-                <Icon class="input-icon" icon="mingcute:lock-line" width="16" height="16" />
-                <input v-model="registerForm.password" :type="showPwd ? 'text' : 'password'" autocomplete="new-password" :placeholder="$t('pwdRuleHint')" :title="$t('pwdWeakMsg')" />
-                <button class="toggle-pwd" @click="showPwd = !showPwd" type="button" tabindex="-1">
-                  <Icon :icon="showPwd ? 'mingcute:eye-line' : 'mingcute:eye-close-line'" width="15" height="15" />
-                </button>
-              </div>
-            </div>
-
-            <div class="field field-confirm">
-              <label>{{ $t('confirmPwd') }}</label>
-              <div class="input-main standalone" :class="{ error: registerForm.confirmPassword && registerForm.password !== registerForm.confirmPassword }">
-                <Icon class="input-icon" icon="mingcute:lock-check-line" width="16" height="16" />
-                <input v-model="registerForm.confirmPassword" :type="showConfirmPwd ? 'text' : 'password'" autocomplete="off" :placeholder="$t('confirmPwd')" />
-                <button class="toggle-pwd" @click="showConfirmPwd = !showConfirmPwd" type="button" tabindex="-1">
-                  <Icon :icon="showConfirmPwd ? 'mingcute:eye-line' : 'mingcute:eye-close-line'" width="15" height="15" />
-                </button>
-              </div>
-            </div>
-
-            <PasswordRequirements :value="registerForm.password" class="register-password-feedback"/>
-            <div class="register-address-hint">{{ $t('registerAddressHint') }}</div>
-            <div v-if="settingStore.settings.regKey === 0 || settingStore.settings.regKey === 2" class="field field-reg-key">
-              <label>{{ settingStore.settings.regKey === 0 ? $t('regKey') : $t('regKeyOptional') }}</label>
-              <div class="input-main standalone">
-                <Icon class="input-icon" icon="mingcute:key-2-line" width="16" height="16" />
-                <input v-model="registerForm.code" type="text" autocomplete="off"
-                  :placeholder="settingStore.settings.regKey === 0 ? $t('regKey') : $t('regKeyOptional')" />
-              </div>
-              <div class="reg-key-tips">
-                <span v-if="currentRegKeyHint" class="reg-key-hint">{{ currentRegKeyHint }}</span>
-                <a v-if="settingStore.settings.regKeyLink" class="reg-key-link" :href="settingStore.settings.regKeyLink" target="_blank" rel="noopener noreferrer">
-                  <Icon icon="mingcute:external-link-line" width="13" height="13" />
-                  {{ $t('getRegKey') }}
-                </a>
-              </div>
-            </div>
-
-            <div v-show="verifyShow" class="register-turnstile"
-              :data-sitekey="settingStore.settings.siteKey"
-              data-callback="onTurnstileSuccess"
-              data-error-callback="onTurnstileError"
-              data-after-interactive-callback="loadAfter"
-              data-before-interactive-callback="loadBefore">
-              <span class="err-text" v-if="botJsError">{{ $t('verifyModuleFailed') }}</span>
-            </div>
-
-            <button class="primary-btn" @click="submitRegister" :disabled="registerLoading">
-              <Icon v-if="registerLoading" icon="mingcute:loading-fill" class="spin" width="16" height="16" />
-              <span v-else>{{ $t('regBtn') }}</span>
-            </button>
-
-
           </div>
-        </Transition>
+
+          <div v-if="showLoginVerify">
+            <div ref="loginVerifyHost"></div>
+            <span v-if="loginVerifyError" class="err-text">{{ $t('verifyModuleFailed') }}</span>
+          </div>
+          <button class="primary-btn" @click="submit" :disabled="loginLoading">
+            <Icon v-if="loginLoading" icon="mingcute:loading-fill" class="spin" width="16" height="16" />
+            <span v-else>{{ $t('loginBtn') }}</span>
+          </button>
+
+          <template v-if="enabledOAuthProviders.length">
+            <div class="divider"><span>{{ $t('orDivider') }}</span></div>
+            <div class="social-providers" :style="{ '--provider-count': Math.min(enabledOAuthProviders.length, 3) }">
+              <button v-for="provider in enabledOAuthProviders" :key="provider.id" class="social-btn" :aria-label="$t('oauthSignInWith', { provider: provider.name })" :disabled="oauthLoading" @click="providerLogin(provider.id)">
+                <img :src="provider.logo" alt="" width="18" height="18" />
+                <span>{{ provider.name }}</span>
+              </button>
+            </div>
+          </template>
+        </div>
+
+        <!-- REGISTER -->
+        <div v-else key="register" class="fields register-fields">
+          <div class="field field-email">
+            <label>{{ $t('emailAccount') }}</label>
+            <div class="input-group" :class="{ 'has-suffix': showRegisterSuffix }">
+              <div class="input-main">
+                <Icon class="input-icon" icon="mingcute:mail-line" width="16" height="16" />
+                <input v-model="registerForm.email" type="text" autocomplete="off"
+                  :placeholder="hasDomains ? 'username' : $t('emailAccount')" />
+              </div>
+              <div v-if="showRegisterSuffix" class="input-suffix" @click.stop="openSelect">
+                <span>{{ suffix }}</span>
+                <Icon icon="mingcute:down-line" width="11" height="11" />
+                <el-select v-if="show !== 'login'" ref="mySelect" v-model="suffix" class="hidden-select" :popper-class="suffixPopperClass">
+                  <el-option v-for="d in domainList" :key="d" :label="d" :value="d" />
+                </el-select>
+              </div>
+            </div>
+          </div>
+
+          <div class="field field-password">
+            <label>{{ $t('password') }}</label>
+            <div class="input-main standalone">
+              <Icon class="input-icon" icon="mingcute:lock-line" width="16" height="16" />
+              <input v-model="registerForm.password" :type="showPwd ? 'text' : 'password'" autocomplete="new-password" :placeholder="$t('pwdRuleHint')" :title="$t('pwdWeakMsg')" />
+              <button class="toggle-pwd" @click="showPwd = !showPwd" type="button" tabindex="-1">
+                <Icon :icon="showPwd ? 'mingcute:eye-line' : 'mingcute:eye-close-line'" width="15" height="15" />
+              </button>
+            </div>
+          </div>
+
+          <div class="field field-confirm">
+            <label>{{ $t('confirmPwd') }}</label>
+            <div class="input-main standalone" :class="{ error: registerForm.confirmPassword && registerForm.password !== registerForm.confirmPassword }">
+              <Icon class="input-icon" icon="mingcute:lock-check-line" width="16" height="16" />
+              <input v-model="registerForm.confirmPassword" :type="showConfirmPwd ? 'text' : 'password'" autocomplete="off" :placeholder="$t('confirmPwd')" />
+              <button class="toggle-pwd" @click="showConfirmPwd = !showConfirmPwd" type="button" tabindex="-1">
+                <Icon :icon="showConfirmPwd ? 'mingcute:eye-line' : 'mingcute:eye-close-line'" width="15" height="15" />
+              </button>
+            </div>
+          </div>
+
+          <PasswordRequirements :value="registerForm.password" class="register-password-feedback"/>
+          <div class="register-address-hint">{{ $t('registerAddressHint') }}</div>
+          <div v-if="settingStore.settings.regKey === 0 || settingStore.settings.regKey === 2" class="field field-reg-key">
+            <label>{{ settingStore.settings.regKey === 0 ? $t('regKey') : $t('regKeyOptional') }}</label>
+            <div class="input-main standalone">
+              <Icon class="input-icon" icon="mingcute:key-2-line" width="16" height="16" />
+              <input v-model="registerForm.code" type="text" autocomplete="off"
+                :placeholder="settingStore.settings.regKey === 0 ? $t('regKey') : $t('regKeyOptional')" />
+            </div>
+            <div class="reg-key-tips">
+              <span v-if="currentRegKeyHint" class="reg-key-hint">{{ currentRegKeyHint }}</span>
+              <a v-if="settingStore.settings.regKeyLink" class="reg-key-link" :href="settingStore.settings.regKeyLink" target="_blank" rel="noopener noreferrer">
+                <Icon icon="mingcute:external-link-line" width="13" height="13" />
+                {{ $t('getRegKey') }}
+              </a>
+            </div>
+          </div>
+
+          <div v-show="verifyShow" class="register-turnstile"
+            :data-sitekey="settingStore.settings.siteKey"
+            data-callback="onTurnstileSuccess"
+            data-error-callback="onTurnstileError"
+            data-after-interactive-callback="loadAfter"
+            data-before-interactive-callback="loadBefore">
+            <span class="err-text" v-if="botJsError">{{ $t('verifyModuleFailed') }}</span>
+          </div>
+
+          <button class="primary-btn" @click="submitRegister" :disabled="registerLoading">
+            <Icon v-if="registerLoading" icon="mingcute:loading-fill" class="spin" width="16" height="16" />
+            <span v-else>{{ $t('regBtn') }}</span>
+          </button>
+
+
+        </div>
       </div>
 
       <!-- Footer below card -->
@@ -240,6 +220,7 @@
           <span>{{ $t('openSource') }}</span>
         </a>
       </div>
+      <LanguageSwitcher floating />
     </div>
 
 
@@ -248,6 +229,9 @@
 
 <script setup>
 import BrandMark from '@/components/BrandMark.vue';
+import MailCrew from './templates/MailCrew.vue';
+import FishCompanion from './templates/FishCompanion.vue';
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import TwoFactorChallenge from '@/components/TwoFactorChallenge.vue';
 import PasswordRequirements from '@/components/PasswordRequirements.vue';
 import router from "@/router";
@@ -270,14 +254,16 @@ import {useServerStore} from "@/store/server.js";
 import {websiteConfig,clientConfig} from "@/request/setting.js";
 import {normalizeLoginTemplate} from '@/config/login-templates.js';
 
-const {t} = useI18n();
+const { t, locale } = useI18n();
+const editionDate = computed(() => new Date().toLocaleDateString(locale.value, {
+  year: 'numeric', month: 'short', day: 'numeric'
+}));
 const accountStore = useAccountStore();
 const userStore = useUserStore();
 const uiStore = useUiStore();
 const settingStore = useSettingStore();
 const serverStore = useServerStore();
 const loginTemplate = computed(() => normalizeLoginTemplate(settingStore.settings?.loginTemplate));
-const refinedTemplate = computed(() => ['editorial', 'window', 'grid'].includes(loginTemplate.value));
 const currentRegKeyHint = computed(() => {
   const s = settingStore.settings;
   if (!s) return '';
@@ -296,6 +282,25 @@ const loginLoading = ref(false);
 const oauthLoading = ref(false);
 const enabledOAuthProviders = computed(() => OAUTH_PROVIDERS.filter(provider => settingStore.settings[provider.id + 'Switch']));
 const show = ref('login');
+const authCard = ref(null);
+// Measure both real forms, never a transient empty card. A second click
+// starts from the current interpolated height rather than the last target.
+let resizing;
+watch(show, async () => {
+  const card = authCard.value;
+  if (!card?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const before = card.querySelector('.fields').offsetHeight;
+  resizing?.cancel();
+  await nextTick();
+  if (authCard.value !== card) return;
+  const fields = card.querySelector('.fields');
+  const after = fields.offsetHeight;
+  if (before !== after) {
+    resizing = fields.animate([{ height: before + 'px' }, { height: after + 'px' }],
+      { duration: 240, easing: 'cubic-bezier(.22,.7,.3,1)' });
+  }
+});
+onBeforeUnmount(() => resizing?.cancel());
 const showPwd = ref(false);
 const showConfirmPwd = ref(false);
 
@@ -774,6 +779,7 @@ function submitRegister() {
 /* ── Form fields ── */
 .fields {
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   gap: 11px;
 }
@@ -806,20 +812,6 @@ function submitRegister() {
 }
 
 .register-address-hint { font-size: 12px; line-height: 1.5; color: var(--el-text-color-secondary); }
-
-.auth-card.is-register {
-  .card-header {
-    margin-bottom: 14px;
-  }
-
-  .card-heading {
-    margin-bottom: 12px;
-  }
-
-  .tab-bar {
-    margin-bottom: 12px;
-  }
-}
 
 .field {
   display: flex;
@@ -1081,14 +1073,13 @@ function submitRegister() {
 @keyframes spin-anim { to { transform: rotate(360deg); } }
 
 /* ── Transitions ── */
-.hd-enter-active, .hd-leave-active { transition: opacity 0.2s, transform 0.2s; }
-.hd-enter-from { opacity: 0; transform: translateY(6px); }
-.hd-leave-to   { opacity: 0; transform: translateY(-6px); }
-
-.form-enter-active { transition: opacity 0.22s ease, transform 0.22s ease; }
-.form-leave-active { transition: opacity 0.14s ease, transform 0.14s ease; }
-.form-enter-from   { opacity: 0; transform: translateX(10px); }
-.form-leave-to     { opacity: 0; transform: translateX(-10px); }
+@media (prefers-reduced-motion: no-preference) {
+  .fields { animation: reveal-fields .24s ease-out; }
+}
+@keyframes reveal-fields {
+  from { opacity: 0; overflow: clip; }
+  to { opacity: 1; overflow: clip; }
+}
 
 /* ── Bind dialog ── */
 .bind-body { display: flex; flex-direction: column; gap: 12px; }
@@ -1111,6 +1102,36 @@ function submitRegister() {
    ── */
 // stylelint-disable
 /* Login page templates — edit templates/*.scss to customize */
+@mixin login-sheet {
+  height: 100dvh;
+  align-items: flex-start;
+  overflow-y: auto;
+
+  // Keep the card centered independently of the footer. Scroll the whole
+  // page, including its decorative header, if the form outgrows the screen.
+  .card-wrapper {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(64px, 1fr) auto minmax(64px, 1fr);
+    justify-items: center;
+    width: 100%;
+    margin: 0;
+    padding: 0 16px;
+    min-height: 100%;
+    max-height: none;
+    overflow: visible;
+  }
+  .auth-card { grid-row: 2; min-width: 0; }
+  .register-fields > * { min-width: 0; }
+  .page-footer { grid-row: 3; align-self: start; margin-top: 18px; }
+  .card-wrapper :deep(.language-trigger.is-floating) { position: absolute; bottom: 14px; }
+  @media (max-width: 380px) {
+    .card-wrapper { padding-inline: 10px; }
+    .social-providers { gap: 6px; }
+    .social-providers .social-btn { gap: 4px; padding-inline: 2px; font-size: 11px; }
+  }
+}
+
 @import './templates/minimal';
 @import './templates/refined';
 @import './templates/editorial';
@@ -1118,6 +1139,9 @@ function submitRegister() {
 @import './templates/grid';
 @import './templates/envelope';
 @import './templates/passport';
+@import './templates/illustrated';
+@import './templates/fatfish';
+@import './templates/compact';
 
 /* Keep the registration layout compact even when a template customizes
    the generic .fields container. These rules intentionally follow imports. */

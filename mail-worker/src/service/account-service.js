@@ -1,3 +1,4 @@
+import { inList, insertRows } from '../lib/d1-list';
 import BizError from '../error/biz-error';
 import verifyUtils from '../utils/verify-utils';
 import emailUtils from '../utils/email-utils';
@@ -5,7 +6,7 @@ import userService from './user-service';
 import emailService from './email-service';
 import orm from '../entity/orm';
 import account from '../entity/account';
-import { and, asc, eq, gt, inArray, count, sql, ne, or, lt, desc } from 'drizzle-orm';
+import { and, asc, eq, gt, count, sql, ne, or, lt, desc } from 'drizzle-orm';
 import {isDel, settingConst} from '../const/entity-const';
 import settingService from './setting-service';
 import turnstileService from './turnstile-service';
@@ -255,12 +256,12 @@ const accountService = {
 	},
 
 	async insertList(c, list) {
-		await orm(c).insert(account).values(list).run();
+		await insertRows(orm(c), account, list);
 	},
 
 	async physicsDeleteByUserIds(c, userIds) {
 		await emailService.physicsDeleteUserIds(c, userIds);
-		await orm(c).delete(account).where(inArray(account.userId,userIds)).run();
+		await orm(c).delete(account).where(inList(account.userId,userIds)).run();
 	},
 
 	async selectUserAccountCountList(c, userIds, del = isDel.NORMAL) {
@@ -271,7 +272,7 @@ const accountService = {
 			})
 			.from(account)
 			.where(and(
-				inArray(account.userId, userIds),
+				inList(account.userId, userIds),
 				eq(account.isDel, del)
 			))
 			.groupBy(account.userId)

@@ -1,6 +1,53 @@
 import { describe, expect, it, vi } from 'vitest';
 import aiService from '../../src/service/ai-service';
 import { settingConst } from '../../src/const/entity-const';
+import { AI_CODE_MODELS, DEFAULT_AI_MODEL, resolveAiModel } from '../../src/const/ai-models';
+
+describe('Workers AI 验证码模型', () => {
+	it('兼容已下线的旧配置', () => {
+		const old = '@cf/meta/llama-3.1-8b-instruct-fast';
+		expect(new Set(AI_CODE_MODELS.map(m => m.id)).size).toBe(AI_CODE_MODELS.length);
+		expect(resolveAiModel(old)).toBe(DEFAULT_AI_MODEL);
+		expect(resolveAiModel('@cf/qwen/qwen3-30b-a3b-fp8')).toBe(DEFAULT_AI_MODEL);
+		expect(resolveAiModel('unknown', '@cf/openai/gpt-oss-20b')).toBe('@cf/openai/gpt-oss-20b');
+	});
+
+	it.each(['@cf/zai-org/glm-5.3', '@cf/deepseek-ai/deepseek-v4.1-flash-1214'])('旧配置和环境变量都不能调用付费专属模型 %s', async id => {
+		expect(AI_CODE_MODELS.some(m => m.id === id)).toBe(false);
+		expect(resolveAiModel('', id)).toBe(DEFAULT_AI_MODEL);
+		const run = vi.fn().mockResolvedValue({ response: '{"code":"004321"}' });
+		const code = await aiService.extractCodeByAi({ env: { ai: { run }, ai_model: id } }, 'Code: 004321', id);
+		expect(code).toBe('004321');
+		expect(run).toHaveBeenCalledOnce();
+		expect(run.mock.calls[0][0]).toBe(DEFAULT_AI_MODEL);
+	});
+
+	it.each(AI_CODE_MODELS)('按模型声明限制生成长度并只调用一次 $name', async ({ id, mode }) => {
+		const run = vi.fn().mockResolvedValue({ choices: [{ message: { content: '{"code":"004321"}' } }] });
+		const code = await aiService.extractCode({ env: { ai: { run } } }, { text: '認証番号は 004321 です。' }, { aiModel: id });
+		expect(code).toBe('004321');
+		expect(run).toHaveBeenCalledOnce();
+		const [model, input] = run.mock.calls[0];
+		expect(model).toBe(id);
+		expect(input.messages.map(m => m.role)).toEqual(['system', 'user']);
+		expect(input.max_tokens ?? input.max_completion_tokens).toBe(mode === 'reasoning' ? 512 : 64);
+		if (mode === 'direct') expect(input.chat_template_kwargs.enable_thinking).toBe(false);
+	});
+
+	it('只取最终输出，忽略推理过程和未完成的响应', () => {
+		const text = '{"code":"004321"}';
+		const reasoning = '{"code":"999999"}';
+		const message = { role: 'assistant', type: 'message', content: [{type:'output_text', text}] };
+		expect(aiService.parseAiCode({result:{choices:[{message:{content:text,reasoning_content:reasoning}}]}})).toBe('004321');
+		expect(aiService.parseAiCode({output:[{type:'reasoning',text:reasoning},message]})).toBe('004321');
+		expect(aiService.parseAiCode({result:{code:'004321'}})).toBe('004321');
+		expect(aiService.parseAiCode({response:'<think>'+reasoning+'</think>'+text})).toBe('004321');
+		expect(aiService.parseAiCode({response:'<think>'+reasoning})).toBe('');
+		expect(aiService.parseAiCode({output:[{type:'reasoning',text:reasoning}]})).toBe('');
+		expect(aiService.parseAiCode({status:'incomplete',output:[message]})).toBe('');
+		expect(aiService.parseAiCode({choices:[{finish_reason:'length',message:{content:text}}]})).toBe('');
+	});
+});
 
 const idMeText = `Welcome!
 

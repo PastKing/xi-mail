@@ -10,7 +10,7 @@ describe('retired login templates', () => {
     expect(normalizeLoginTemplate(old)).toBe(expected);
   });
 
-  it.each(['minimal', 'envelope', 'passport'])('preserves an existing %s selection', value => {
+  it.each(['minimal', 'editorial', 'window', 'grid', 'envelope', 'passport', 'verse', 'crew', 'fatfish'])('preserves an existing %s selection', value => {
     expect(normalizeLoginTemplate(value)).toBe(value);
   });
 

@@ -11,7 +11,7 @@ import sessionService from './service/session-service';
 import mailShare from './service/mail-share-service';
 import twoFactor from './service/two-factor-service';
 import { secureResponse } from './security/response-headers';
-import { readLoadingStyle } from './service/loading-style';
+import { readInitialAppearance } from './service/loading-style';
 
 const SUB_SYNC_CRON = '* * * * *';
 export default {
@@ -43,9 +43,13 @@ export default {
 			let response = await env.assets.fetch(req);
 			const html = response.headers.get('Content-Type')?.startsWith('text/html');
 			if (html && req.method === 'GET' && response.status === 200 && typeof HTMLRewriter === 'function') {
-				const style = await readLoadingStyle(env).catch(() => 'orbit');
+				const {loader, theme, customColor} = await readInitialAppearance(env);
 				response = new HTMLRewriter().on('html', {
-					element(element) { element.setAttribute('data-loader', style); }
+					element(element) {
+						element.setAttribute('data-loader', loader);
+						element.setAttribute('data-color-theme', theme);
+						if (customColor) element.setAttribute('style', '--xi-custom-primary:' + customColor);
+					}
 				}).transform(response);
 				const headers = new Headers(response.headers);
 				headers.set('Cache-Control', 'no-store');

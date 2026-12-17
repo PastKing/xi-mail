@@ -30,6 +30,26 @@ beforeEach(()=>{
  vi.spyOn(settingService,'refresh').mockResolvedValue();
 });
 
+describe('验证码模型设置', () => {
+ it('读取旧配置不改库，模型仅在管理页列出，保存时只允许目录内的 ID', async () => {
+  vi.spyOn(verifyRecordService,'selectListByIP').mockResolvedValue([]);
+  vi.spyOn(r2Service,'storageType').mockResolvedValue('KV');
+  const internal = await settingService.query(c);
+  internal.aiModel = '@cf/meta/llama-3.1-8b-instruct-fast';
+  const admin = await settingService.get(c);
+  expect(admin.aiModel).toBe('@cf/ibm-granite/granite-4.0-h-micro');
+  expect(admin.aiModels.some(model=>model.mode)).toBe(false);
+  expect(db.prepare('SELECT ai_model FROM setting').get().ai_model).toBeNull();
+  expect(await settingService.websiteConfig(c)).not.toHaveProperty('aiModels');
+  const id = '@cf/qwen/qwen3.8-27b';
+  expect(admin.aiModels.map(m=>m.id)).toContain(id);
+  await settingService.set(c,{aiModel:id});
+  expect(db.prepare('SELECT ai_model FROM setting').get().ai_model).toBe(id);
+  await settingService.set(c,{aiModel:'invalid'});
+  expect(db.prepare('SELECT ai_model FROM setting').get().ai_model).toBe(admin.aiModel);
+ });
+});
+
 describe('Telegram verification code setting', () => {
  it('shows only whether a token exists and keeps the stored token when the field is blank', async () => {
   const token = 'fixture' + '-telegram-token';

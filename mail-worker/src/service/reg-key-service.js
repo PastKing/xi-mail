@@ -1,6 +1,7 @@
+import { inList } from '../lib/d1-list';
 import orm from '../entity/orm';
 import regKey from '../entity/reg-key';
-import { and, inArray, eq, desc, sql, or } from 'drizzle-orm';
+import { and, eq, desc, sql, or } from 'drizzle-orm';
 import roleService from './role-service';
 import BizError from '../error/biz-error';
 import { formatDetailDate, toUtc } from '../utils/date-uitil';
@@ -95,7 +96,7 @@ const regKeyService = {
 	async delete(c, params) {
 		let {regKeyIds} = params;
 		regKeyIds = regKeyIds.split(',').map(id => Number(id));
-		await orm(c).delete(regKey).where(inArray(regKey.regKeyId,regKeyIds)).run();
+		await orm(c).delete(regKey).where(inList(regKey.regKeyId,regKeyIds)).run();
 	},
 
 	async clearNotUse(c) {

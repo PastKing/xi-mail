@@ -1,12 +1,12 @@
+import { inList } from '../lib/d1-list';
 import orm from '../entity/orm';
 import { star } from '../entity/star';
 import emailService from './email-service';
 import BizError from '../error/biz-error';
-import { and, desc, eq, lt, sql, inArray } from 'drizzle-orm';
+import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import email from '../entity/email';
-import { emailBriefColumns, applyMailPreviews } from '../lib/email-list-columns';
+import { emailBriefColumns } from '../lib/email-list-columns';
 import { isDel } from '../const/entity-const';
-import attService from "./att-service";
 import { t } from '../i18n/i18n'
 import starSchemaService from './star-schema-service';
 const starService = {
@@ -38,7 +38,7 @@ const starService = {
 		await starSchemaService.ensure(c);
 		let { emailId, size } = params;
 		emailId = Number(emailId);
-		size = Number(size);
+		size = Math.min(50, Math.max(1, Math.floor(Number(size) || 20)));
 
 		if (!emailId) {
 			emailId = 9999999999;
@@ -60,20 +60,12 @@ const starService = {
 			.limit(size)
 			.all();
 
-		const emailIds = list.map(item => item.emailId);
-		applyMailPreviews(list);
-
-		const attsList = await attService.selectByEmailIds(c, emailIds);
-
-		list.forEach(emailRow => {
-			const atts = attsList.filter(attsRow => attsRow.emailId === emailRow.emailId);
-			emailRow.attList = atts;
-		});
+		await emailService.emailAddAtt(c, list);
 
 		return { list };
 	},
 	async removeByEmailIds(c, emailIds) {
-		await orm(c).delete(star).where(inArray(star.emailId, emailIds)).run();
+		await orm(c).delete(star).where(inList(star.emailId, emailIds)).run();
 	}
 };
 

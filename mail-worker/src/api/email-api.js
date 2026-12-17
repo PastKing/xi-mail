@@ -35,7 +35,9 @@ app.post('/email/send', async (c) => {
 });
 
 app.put('/email/read', async (c) => {
-	await emailService.read(c, await c.req.json(), userContext.getUserId(c));
+	const params = await c.req.json();
+	if (Array.isArray(params?.emailIds)) c.set('readBatchSize', params.emailIds.length);
+	await emailService.read(c, params, userContext.getUserId(c));
 	return c.json(result.ok());
 })
 

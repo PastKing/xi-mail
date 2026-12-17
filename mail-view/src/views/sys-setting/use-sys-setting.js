@@ -9,7 +9,7 @@ import i18n from "@/i18n/index.js";
 import { OAUTH_PROVIDERS } from '@/config/oauth-providers.js';
 import {applyColorTheme} from '@/utils/color-theme.js';
 
-export const SYS_SETTING_VERSION = 'v3.6.20'
+export const SYS_SETTING_VERSION = 'v3.6.21'
 
 let context = null
 

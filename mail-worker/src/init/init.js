@@ -1,4 +1,5 @@
 import settingService from '../service/setting-service';
+import { DEFAULT_AI_MODEL } from '../const/ai-models';
 import oauthBindingService from '../service/oauth-binding-service';
 import securityRateLimit from '../service/security-rate-limit-service';
 import emailUtils from '../utils/email-utils';
@@ -260,7 +261,7 @@ const dbInit = {
 
 	async v4_4DB(c) {
 		try {
-			await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN ai_model TEXT NOT NULL DEFAULT '@cf/meta/llama-3.1-8b-instruct-fast';`).run();
+			await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN ai_model TEXT NOT NULL DEFAULT '${DEFAULT_AI_MODEL}';`).run();
 		} catch (e) {}
 	},
 

@@ -1,6 +1,7 @@
+import { inList, insertRows } from '../lib/d1-list';
 import role from '../entity/role';
 import orm from '../entity/orm';
-import { eq, asc, inArray, and } from 'drizzle-orm';
+import { eq, asc, and } from 'drizzle-orm';
 import BizError from '../error/biz-error';
 import rolePerm from '../entity/role-perm';
 import perm from '../entity/perm';
@@ -48,7 +49,7 @@ const roleService = {
 
 		const rolePermList = permIds.map(permId => ({ permId, roleId: roleRow.roleId }));
 
-		await orm(c).insert(rolePerm).values(rolePermList).run();
+		await insertRows(orm(c), rolePerm, rolePermList);
 
 
 	},
@@ -97,7 +98,7 @@ const roleService = {
 
 		if (permIds.length > 0) {
 			const rolePermList = permIds.map(permId => ({ permId, roleId: roleId }));
-			await orm(c).insert(rolePerm).values(rolePermList).run();
+			await insertRows(orm(c), rolePerm, rolePermList);
 		}
 
 	},
@@ -150,7 +151,7 @@ const roleService = {
 		return orm(c).select({ roleId: role.roleId, sendType: role.sendType, sendCount: role.sendCount }).from(perm)
 			.leftJoin(rolePerm, eq(perm.permId, rolePerm.permId))
 			.leftJoin(role, eq(role.roleId, rolePerm.roleId))
-			.where(and(eq(perm.permKey, permKey), inArray(role.roleId, types))).all();
+			.where(and(eq(perm.permKey, permKey), inList(role.roleId, types))).all();
 	},
 
 	selectByIdsAndSendType(c, permKey, sendType) {
@@ -183,7 +184,7 @@ const roleService = {
 			return [];
 		}
 
-		return orm(c).select({ ...role, userId: user.userId, userEmail: user.email }).from(user).leftJoin(role, eq(role.roleId, user.type)).where(inArray(user.userId, userIds)).all();
+		return orm(c).select({ ...role, userId: user.userId, userEmail: user.email }).from(user).leftJoin(role, eq(role.roleId, user.type)).where(inList(user.userId, userIds)).all();
 
 	},
 

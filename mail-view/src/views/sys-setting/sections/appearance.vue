@@ -81,13 +81,11 @@
                 </div>
               </div>
               <div v-else-if="mode.id === 'island'" class="layout-preview lp-island">
-                <div class="lp-island-rail">
-                  <i></i><i></i><i></i><i></i>
-                </div>
+                <div class="lp-island-header"></div>
                 <div class="lp-island-workspace">
-                  <div class="lp-island-header"></div>
                   <div class="lp-island-body"></div>
                 </div>
+                <div class="lp-island-rail"><i></i><i></i><i></i><i></i><i></i><i></i></div>
               </div>
               <div v-else class="layout-preview lp-top">
                 <div class="lp-full-col">
@@ -118,19 +116,9 @@
               @click="applyLoginTemplate(tpl.id)"
             >
               <div v-if="tpl.id === 'minimal'" class="tpl-preview tpl-minimal"><div class="tpl-card-inner tpl-minimal-card"></div></div>
-              <div v-else-if="tpl.id === 'editorial'" class="tpl-preview tpl-editorial"><i></i><b></b><span></span></div>
-              <div v-else-if="tpl.id === 'window'" class="tpl-preview tpl-window"><i></i><b></b></div>
-              <div v-else-if="tpl.id === 'grid'" class="tpl-preview tpl-grid"><i></i><b></b><span></span></div>
-              <div v-else-if="tpl.id === 'envelope'" class="tpl-preview tpl-envelope">
-                <div class="tpl-envelope-flap"></div>
-                <div class="tpl-envelope-label"></div>
-                <div class="tpl-envelope-stamp"></div>
-              </div>
-              <div v-else-if="tpl.id === 'passport'" class="tpl-preview tpl-passport">
-                <div class="tpl-passport-seam"></div>
-                <div class="tpl-passport-emblem"></div>
-                <div class="tpl-passport-lines"></div>
-              </div>
+              <div v-else-if="tpl.id === 'verse'" class="tpl-preview tpl-verse"><i></i></div>
+              <div v-else-if="tpl.id === 'crew'" class="tpl-preview tpl-crew"><i></i><b></b><span></span></div>
+              <div v-else class="tpl-preview" :class="'tpl-' + tpl.id"><i></i></div>
               <span class="tpl-label">{{ tpl.label }}</span>
             </button>
           </div>
@@ -519,32 +507,51 @@ function applyLoginTemplate(id) {
 }
 
 .lp-island {
-  gap: 5px;
-  padding: 5px;
-  background: var(--el-fill-color-extra-light) !important;
+  position: relative;
+  flex-direction: column;
+  padding: 4px 4px 0;
+  gap: 4px;
+  background: color-mix(in srgb, var(--el-color-primary) 6%, var(--el-fill-color-extra-light)) !important;
+}
+
+.lp-island-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+
+  &::before, &::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--el-color-primary);
+  }
+  &::after { background: var(--el-text-color-placeholder); }
 }
 
 .lp-island-rail {
-  width: 14px;
+  position: absolute;
+  bottom: 4px;
   display: flex;
-  flex-direction: column;
+  align-self: center;
   align-items: center;
-  gap: 4px;
-  padding: 5px 3px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 3px;
-  background: var(--el-bg-color);
-  box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  gap: 3px;
+  padding: 3px 4px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--el-bg-color-overlay) 53%, transparent);
+  backdrop-filter: blur(2px);
+  box-shadow: 0 1px 4px rgba(0,0,0,.13);
 
   i {
-    width: 5px;
-    height: 5px;
-    border-radius: 1px;
+    width: 4px;
+    height: 4px;
+    border-radius: 4px;
     background: var(--el-text-color-placeholder);
 
     &:first-child {
       background: var(--el-color-primary);
-      box-shadow: -3px 0 0 -2px var(--el-color-primary);
+      width: 7px;
     }
   }
 }
@@ -552,8 +559,6 @@ function applyLoginTemplate(id) {
 .lp-island-workspace {
   flex: 1;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
   padding: 4px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 5px;
@@ -561,16 +566,10 @@ function applyLoginTemplate(id) {
   box-shadow: 0 2px 5px rgba(0,0,0,.06);
 }
 
-.lp-island-header {
-  height: 6px;
-  border-radius: 2px;
-  background: var(--el-fill-color);
-}
-
 .lp-island-body {
   flex: 1;
   border-radius: 3px;
-  background: var(--el-fill-color-extra-light);
+  background: repeating-linear-gradient(var(--el-fill-color-light) 0 4px, transparent 4px 7px);
 }
 
 /* minimal preview */
@@ -592,91 +591,80 @@ function applyLoginTemplate(id) {
   }
 }
 
-/* physical envelope preview */
-.tpl-envelope {
-  background: #c7b999;
-
-  .tpl-envelope-flap {
+.tpl-editorial, .tpl-passport, .tpl-grid, .tpl-window, .tpl-envelope {
+  i {
+    display: block;
     position: absolute;
-    inset: 0;
-    clip-path: polygon(0 0, 50% 62%, 100% 0);
-    background: #d9cdb2;
-    border-top: 1px solid #8d8067;
-  }
-
-  .tpl-envelope-label {
-    position: absolute;
-    width: 52px;
-    height: 28px;
-    left: 22px;
-    top: 25px;
-    border: 1px dashed #8f8269;
-    background:
-      linear-gradient(#a49a85 1px, transparent 1px) 7px 8px / 37px 7px repeat-y,
-      #eee8d8;
-    transform: rotate(1deg);
-  }
-
-  .tpl-envelope-stamp {
-    position: absolute;
-    width: 13px;
-    height: 16px;
-    right: 8px;
-    top: 8px;
-    border: 2px dotted var(--el-color-primary);
-    background: #eee8d8;
-  }
-}
-
-/* postal passport preview */
-.tpl-passport {
-  background: #e2d6b8;
-  box-shadow: inset 0 0 0 5px #263f50;
-
-  .tpl-passport-seam {
-    position: absolute;
-    top: 5px;
-    bottom: 5px;
-    left: 43%;
-    width: 5px;
-    border-inline: 1px solid #a99d80;
-    background: repeating-linear-gradient(0deg, transparent 0 4px, #a99d80 4px 5px);
-  }
-
-  .tpl-passport-emblem {
-    position: absolute;
-    width: 21px;
-    height: 27px;
-    left: 11px;
-    top: 15px;
-    border-radius: 50%;
-    background: #263f50;
-  }
-
-  .tpl-passport-lines {
-    position: absolute;
-    top: 13px;
     right: 9px;
-    width: 42px;
-    height: 38px;
-    background: linear-gradient(#8d8775 1px, transparent 1px) 0 0 / 100% 8px repeat-y;
+    top: 16px;
+    width: 31px;
+    height: 24px;
+    border-bottom: 5px solid #29383b;
+    background: repeating-linear-gradient(#b9b5aa 0 2px,transparent 2px 7px);
   }
 }
-/* Thumbnails mirror the three new page compositions. */
-.tpl-editorial { background: #f6f1e6; }
-.tpl-editorial::before { content: ''; position: absolute; left: 8px; right: 8px; top: 10px; border-top: 3px double #29271f; }
-.tpl-editorial i { position: absolute; top: 23px; left: 10px; width: 27px; height: 19px; border-block: 4px solid #29271f; }
-.tpl-editorial b { position: absolute; left: 10px; bottom: 6px; width: 12px; height: 12px; border: 1px solid #8a8172; border-radius: 50%; }
-.tpl-editorial span { position: absolute; top: 23px; right: 10px; width: 32px; height: 29px; background: repeating-linear-gradient(0deg, transparent 0 8px, #cfc6b5 8px 9px); }
-.tpl-window { background: #111a2b; }
-.tpl-window::before { content: ''; position: absolute; width: 28px; height: 28px; border-radius: 50%; left: 9px; top: 10px; background: #dddbc7; }
-.tpl-window::after { content: ''; position: absolute; width: 28px; height: 28px; border-radius: 50%; left: 16px; top: 5px; background: #111a2b; }
-.tpl-window i { position: absolute; z-index: 1; inset: 9px 23px; border: 1px solid #e3dfd1; border-radius: 3px; background: #f5f2e9; }
-.tpl-window b { position: absolute; z-index: 2; inset: 21px 31px 16px; background: repeating-linear-gradient(0deg, transparent 0 6px, #a6a99e 6px 7px); }
-.tpl-grid { background: #eeeae1; }
-.tpl-grid i { position: absolute; left: 10px; top: 14px; width: 33px; height: 38px; border: 1px solid #34332c; background: #fbf9f2; }
-.tpl-grid b { position: absolute; right: 10px; top: 17px; width: 20px; height: 20px; border-radius: 50%; background: #c4513a; }
-.tpl-grid span { position: absolute; right: 10px; top: 39px; width: 20px; height: 14px; background: #d5aa57; }
+.tpl-editorial {
+  background: #f7f3e8 url('../../login/templates/press.svg') 7px 13px / 38px auto no-repeat;
+  &::before { content: ''; position: absolute; inset: 8px 6px auto; border-top: 3px double #29271f; }
+  i { top: 19px; }
+}
+.tpl-window {
+  background: #101c38 url('../../login/templates/harbour.svg') center / cover;
+  i { border-color: #ffcf88; box-shadow: 0 0 0 6px #0f1c33; background-color: #0f1c33; }
+}
+.tpl-grid {
+  background: #f5f3e9 url('../../login/templates/composition.svg') 51px center / 39px no-repeat;
+  i { left: 9px; }
+}
+.tpl-envelope {
+  background: #a6bdb8;
+  &::before { content: ''; position: absolute; inset: 12px 9px 5px; background: #e7cda7; }
+  i {
+    inset: 5px 23px 9px; width: auto; height: auto; border: 0;
+    background: #fffdf5 url('../../login/templates/postage.svg') right top / 19px no-repeat;
+    &::after { content: ''; position: absolute; bottom: -4px; left: 20px; background: #a63d32; border-radius: 50%; width: 9px; height: 9px; }
+  }
+}
+.tpl-passport {
+  background: url('../../login/templates/transit.svg') 7px center / 38px no-repeat, linear-gradient(90deg, #e4ead8 46%, #c1bda5 47%, #f5f1e3 49%);
+  box-shadow: inset 0 0 0 5px #174647;
+}
+.tpl-verse {
+  background: #fce3db;
+  &::before { content: ''; position: absolute; inset: 6px 10px; background: white; border-radius: 4px; }
+  &::after { content: ''; position: absolute; inset: 6px 10px 6px 50%; border-radius: 4px; background: url('../../login/templates/dusk.svg') center / cover; }
+}
+.tpl-verse i, .tpl-crew i, .tpl-fatfish i {
+  position: absolute;
+  top: 32px;
+  left: 16px;
+  width: 25px;
+  height: 5px;
+  border-radius: 3px;
+  background: #d44459;
+  box-shadow: 0 -8px #eee, 0 -16px #eee;
+}
+.tpl-fatfish {
+  background: #b6ebff url('../../login/templates/lagoon.svg') center / cover;
+  &::after {
+    content: '';
+    position: absolute;
+    width: 46%;
+    aspect-ratio: 1;
+    left: 4%;
+    top: 10%;
+    background: url('../../login/templates/fatfish.webp') 0 0 / 200% 200% no-repeat;
+  }
+  i { left: 60%; background: #1979cd; }
+  &::before { content: ''; position: absolute; inset: 6px 6px 6px 53%; border-radius: 4px; background: white; }
+}
+.tpl-crew {
+  background: linear-gradient(90deg, #f0eef9 50%, #fff 50%);
+  i { left: 60px; background: #272436; }
+  b, span { position: absolute; bottom: 12px; }
+  b { left: 12px; width: 14px; height: 26px; background: #7650e5; border-radius: 2px; box-shadow: 11px 5px 0 -2px #272436; }
+  span { left: 6px; width: 18px; height: 10px; background: #ff8647; border-radius: 12px 12px 0 0; box-shadow: 21px -2px 0 -1px #ffcc47; }
+}
 
 @media (max-width: 900px) {
   .appearance-block { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }

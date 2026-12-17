@@ -6,10 +6,20 @@
 
 ## 登录模板
 
-| 刊物 | 夜航 |
+在「系统设置 → 外观 → 登录页模板」中选择以下 9 套模板之一。
+
+### 大肥鱼
+
+![大肥鱼](images/template/FatFish.png)
+
+| 诗笺 | 信使伙伴 |
 |:---:|:---:|
+| ![诗笺](images/template/Verse.png) | ![信使伙伴](images/template/Crew.png) |
+| **拆信** | **邮政护照** |
+| ![拆信](images/template/Envelope.png) | ![邮政护照](images/template/Passport.png) |
+| **刊物** | **夜航** |
 | ![刊物](images/template/Editorial.png) | ![夜航](images/template/Window.png) |
-| **构成** | **简约（保留原设计）** |
+| **构成** | **简约** |
 | ![构成](images/template/Grid.png) | ![简约](images/template/Minimal.png) |
 
 ---

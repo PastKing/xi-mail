@@ -25,7 +25,10 @@
             </el-tooltip>
           </div>
           <div class="forward">
-            <el-select popper-class="sys-setting-popper"
+            <el-select popper-class="sys-setting-popper ai-model-popper"
+                filterable
+                :filter-method="filterAiModels"
+                @visible-change="aiModelSearch = ''"
                 v-model="setting.aiModel"
                 @change="change('aiModel')"
                 :disabled="!setting.hasAi"
@@ -33,10 +36,11 @@
                 style="width: 280px"
             >
               <el-option
-                  v-for="m in (setting.aiModels || [])"
+                  v-for="m in filteredAiModels"
                   :key="m.id"
                   :label="aiModelLabel(m)"
                   :value="m.id"
+                  :title="m.id"
               />
             </el-select>
           </div>
@@ -566,14 +570,16 @@ async function saveAiCodeFilter() {
   if (await editSetting({aiCodeFilter:saved.join(',')}, true)) aiFilterBaseline = JSON.stringify(saved)
 }
 
+const aiModelSearch = ref('')
+const normalizeModel = value => value.toLowerCase().replace(/[\s./@_-]+/g, '')
+const filteredAiModels = computed(() => (setting.value.aiModels || []).filter(model =>
+  !aiModelSearch.value || normalizeModel(model.id + ' ' + aiModelLabel(model)).includes(aiModelSearch.value)
+))
+function filterAiModels(value) {
+  aiModelSearch.value = normalizeModel(value)
+}
 function aiModelLabel(m) {
-  const tagKey = {
-    recommend: 'aiModelTagRecommend',
-    lowCost: 'aiModelTagLowCost',
-    zh: 'aiModelTagZh',
-    strong: 'aiModelTagStrong'
-  }[m.tag]
-  return tagKey ? `${m.name}（${t(tagKey)}）` : m.name
+  return m.tag === 'lowCost' ? `${m.name}（${t('aiModelTagLowCost')}）` : m.name
 }
 
 function openTgSetting() {

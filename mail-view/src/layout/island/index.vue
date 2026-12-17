@@ -1,524 +1,328 @@
 <template>
-  <div class="island-nav-shell">
-    <nav class="island-rail" :aria-label="$t('islandNavigation')">
-      <button class="island-logo" :aria-label="settingStore.settings.title" @click="goHome">
-        <BrandMark :size="29" />
-      </button>
+  <header class="island-nav-shell">
+    <div v-if="isMobile" class="island-brand"><span>{{ $t(route.meta.title) }}</span></div>
+    <router-link v-else class="island-brand" :to="{ name: 'email' }" :aria-label="settingStore.settings.title">
+      <BrandMark :size="25" />
+      <span>{{ settingStore.settings.title }}</span>
+    </router-link>
+    <Header embedded />
+  </header>
 
-      <div class="island-primary">
-        <el-tooltip
-          v-for="item in primaryNav"
-          :key="item.name"
-          :content="$t(item.label)"
-          placement="right"
-          :show-after="180"
-          :disabled="isMobile"
-        >
-          <button
-            class="island-item"
-            :class="{ active: isActive(item) }"
-            :aria-label="$t(item.label)"
-            @click="navigate(item)"
-          >
-            <Icon :icon="item.icon" width="19" height="19" />
-            <span class="mobile-label">{{ $t(item.label) }}</span>
-            <span v-if="item.badge === 'transfer' && transferStore.pendingCount > 0" class="island-dot"></span>
-          </button>
-        </el-tooltip>
-      </div>
+  <nav ref="dock" class="island-rail" :aria-label="$t('mainNavigation')" @keydown.esc="closeMenu">
+    <button
+      v-for="item in visibleMainNav"
+      :key="item.name"
+      class="island-item"
+      :title="$t(item.label)"
+      :aria-label="$t(item.label)"
+      :aria-current="isActive(item) ? 'page' : undefined"
+      @click="navigate(item)"
+    >
+      <span class="item-icon">
+        <Icon :icon="item.icon" width="20" height="20" />
+        <span v-if="item.badge === 'transfer' && transferStore.pendingCount > 0" class="island-dot" />
+      </span>
+      <span class="item-label">{{ $t(isMobile && item.shortLabel ? item.shortLabel : item.label) }}</span>
+    </button>
 
+    <template v-if="visibleAdminNav.length">
+      <span class="island-separator" />
       <button
-        v-if="hasLauncherItems"
+        ref="moreButton"
         class="island-item island-more"
-        :class="{ active: launcherOpen || launcherHasActiveRoute }"
+        :class="{ active: visibleAdminNav.some(isActive), open: launcherOpen }"
         :aria-label="$t('moreNavigation')"
+        :aria-expanded="launcherOpen"
+        :title="$t('moreNavigation')"
         @click="launcherOpen = !launcherOpen"
       >
-        <Icon icon="mingcute:grid-2-line" width="19" height="19" />
-        <span class="mobile-label">{{ $t('moreNavigation') }}</span>
-        <span v-if="moreHasTransferBadge" class="island-dot"></span>
+        <Icon icon="mingcute:grid-2-line" width="20" height="20" />
+        <span class="item-label">{{ $t('moreNavigation') }}</span>
       </button>
-    </nav>
-
-    <Transition name="launcher">
-      <div v-if="launcherOpen" class="launcher-backdrop" @click="launcherOpen = false">
-        <section class="island-launcher" role="dialog" aria-modal="true" @click.stop>
-          <header class="launcher-head">
-            <h2>{{ $t('islandNavigation') }}</h2>
-            <button :aria-label="$t('close')" @click="launcherOpen = false">
-              <Icon icon="mingcute:close-line" width="19" height="19" />
+      <Transition name="launcher">
+        <section v-if="launcherOpen" class="island-launcher" :aria-label="$t('manage')"
+                 :style="{ '--columns': Math.min(visibleAdminNav.length, 3) }">
+          <div class="launcher-grid">
+            <button
+              v-for="item in visibleAdminNav" :key="item.name"
+              :aria-current="isActive(item) ? 'page' : undefined"
+              @click="navigate(item)"
+            >
+              <Icon :icon="item.icon" width="20" height="20" />
+              <span>{{ $t(item.label) }}</span>
             </button>
-          </header>
-
-          <div class="launcher-section">
-            <span class="launcher-title">{{ $t('mailServices') }}</span>
-            <div class="launcher-grid">
-              <button
-                v-for="item in visibleMainNav"
-                :key="item.name"
-                :class="{ active: isActive(item) }"
-                @click="navigate(item)"
-              >
-                <span class="launcher-icon">
-                  <Icon :icon="item.icon" width="19" height="19" />
-                  <el-badge
-                    v-if="item.badge === 'transfer' && transferStore.pendingCount > 0"
-                    :value="transferStore.pendingCount"
-                    class="launcher-badge"
-                  />
-                </span>
-                <span>{{ $t(item.label) }}</span>
-              </button>
-            </div>
-          </div>
-
-          <div v-if="visibleAdminNav.length" class="launcher-section">
-            <span class="launcher-title">{{ $t('manage') }}</span>
-            <div class="launcher-grid admin-grid">
-              <button
-                v-for="item in visibleAdminNav"
-                :key="item.name"
-                :class="{ active: isActive(item) }"
-                @click="navigate(item)"
-              >
-                <span class="launcher-icon"><Icon :icon="item.icon" width="19" height="19" /></span>
-                <span>{{ $t(item.label) }}</span>
-              </button>
-            </div>
           </div>
         </section>
-      </div>
-    </Transition>
-  </div>
+      </Transition>
+    </template>
+  </nav>
 </template>
 
 <script setup>
-import BrandMark from '@/components/BrandMark.vue';
-import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {useRoute} from 'vue-router'
-import {Icon} from '@iconify/vue'
+import BrandMark from '@/components/BrandMark.vue'
+import Header from '@/layout/header/index.vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { Icon } from '@iconify/vue'
 import router from '@/router/index.js'
-import {useSettingStore} from '@/store/setting.js'
-import {useNavigationAccess} from '@/layout/nav-config.js'
+import { useSettingStore } from '@/store/setting.js'
+import { useNavigationAccess } from '@/layout/nav-config.js'
 
 const route = useRoute()
 const settingStore = useSettingStore()
+const { transferStore, visibleMainNav, visibleAdminNav } = useNavigationAccess()
+const mobileQuery = window.matchMedia('(max-width: 767px)')
+const isMobile = ref(mobileQuery.matches)
+const dock = ref(null)
+const moreButton = ref(null)
 const launcherOpen = ref(false)
-const isMobile = ref(false)
-let mobileMediaQuery
-const {transferStore, visibleMainNav, visibleAdminNav} = useNavigationAccess()
-
-const primaryNav = computed(() => visibleMainNav.value.filter(item => item.primary))
-const launcherNames = computed(() => [
-  ...visibleMainNav.value.filter(item => !primaryNav.value.some(primary => primary.name === item.name)),
-  ...visibleAdminNav.value,
-].map(item => item.name))
-// 侧栏之外没有可用入口时，「更多」只会展开一份重复的导航
-const hasLauncherItems = computed(() => launcherNames.value.length > 0)
-const launcherHasActiveRoute = computed(() => launcherNames.value.includes(route.meta.name))
-const moreHasTransferBadge = computed(() => launcherNames.value.includes('transfer') && transferStore.pendingCount > 0)
 
 function isActive(item) {
-  return route.meta.name === item.name
+  const name = route.meta.name || ''
+  return name === item.name || (item.name === 'sys-setting' && name.startsWith('sys-setting-'))
 }
 
 function navigate(item) {
   launcherOpen.value = false
-  if (!isActive(item)) router.push({name: item.name})
+  if (!isActive(item)) router.push({ name: item.name })
 }
 
-function goHome() {
-  const inbox = visibleMainNav.value.find(item => item.name === 'email')
-  if (inbox) navigate(inbox)
+function closeMenu() {
+  if (!launcherOpen.value) return
+  launcherOpen.value = false
+  moreButton.value?.focus()
 }
 
-function handleEscape(event) {
-  if (event.key === 'Escape') launcherOpen.value = false
+function dismissOutside(event) {
+  if (launcherOpen.value && !dock.value?.contains(event.target)) launcherOpen.value = false
 }
 
-function syncMobileState(event) {
+function syncMobile(event) {
   isMobile.value = event.matches
 }
 
-watch(() => route.fullPath, () => {
-  launcherOpen.value = false
-})
-
-watch(hasLauncherItems, value => {
-  if (!value) launcherOpen.value = false
-})
-
+watch(() => route.fullPath, () => { launcherOpen.value = false })
+watch(visibleAdminNav, items => { if (!items.length) launcherOpen.value = false })
 onMounted(() => {
-  window.addEventListener('keydown', handleEscape)
-  mobileMediaQuery = window.matchMedia('(max-width: 720px)')
-  isMobile.value = mobileMediaQuery.matches
-  mobileMediaQuery.addEventListener('change', syncMobileState)
+  mobileQuery.addEventListener('change', syncMobile)
+  document.addEventListener('pointerdown', dismissOutside, true)
+  document.addEventListener('focusin', dismissOutside)
 })
-
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', handleEscape)
-  mobileMediaQuery?.removeEventListener('change', syncMobileState)
+  mobileQuery.removeEventListener('change', syncMobile)
+  document.removeEventListener('pointerdown', dismissOutside, true)
+  document.removeEventListener('focusin', dismissOutside)
 })
 </script>
 
 <style scoped lang="scss">
 .island-nav-shell {
-  width: 72px;
-  height: 100%;
-  flex: 0 0 72px;
-  position: relative;
-  z-index: 105;
-}
-
-.island-rail {
-  position: absolute;
-  z-index: 310;
-  inset: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 6px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 12px;
-  background: var(--el-bg-color);
-  box-shadow: 0 2px 8px rgba(18,24,32,.06);
-}
-
-.island-logo,
-.island-item {
-  appearance: none;
-  border: 0;
-  cursor: pointer;
-}
-
-.island-logo {
-  width: 40px;
-  height: 40px;
   display: grid;
-  place-items: center;
-  margin-bottom: 10px;
-  color: var(--el-color-primary);
-  border-radius: 8px;
-  background: transparent;
-  transition: transform .2s ease;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 52px;
+  padding: 0 18px;
 
-  &::after {
-    content: '';
-    position: absolute;
-    top: 56px;
-    left: 14px;
-    right: 14px;
-    height: 1px;
-    background: var(--el-border-color-lighter);
+  :deep(.header.is-embedded) {
+    justify-self: end;
+    padding: 0;
+    gap: 8px;
+  }
+  :deep(.compose-label) { display: none; }
+}
+
+.island-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
+  max-width: 100%;
+  color: var(--el-text-color-primary);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: -.02em;
+  .xi-brand-mark { color: var(--el-color-primary); }
+
+  > span:last-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
-.island-primary {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
+.island-rail, .island-launcher {
+  background: var(--el-bg-color-overlay);
+  box-shadow: 0 0 0 1px var(--el-border-color-lighter), 0 3px 10px rgba(22, 29, 42, .08);
+  button {
+    background: transparent;
+    border: 0;
+    font: inherit;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
+    transition: background-color .18s, color .18s;
 
-.island-item {
-  position: relative;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--el-text-color-secondary);
-  border-radius: 8px;
-  background: transparent;
-  transition: color .18s ease, background .18s ease, transform .18s ease;
-
-  &.active {
-    color: var(--el-color-primary);
-    background: var(--el-fill-color-light);
-
-    &::after {
-      content: '';
-      position: absolute;
-      left: -7px;
-      width: 2px;
-      height: 18px;
-      border-radius: 0 2px 2px 0;
-      background: var(--el-color-primary);
+    &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 1px; }
+    @media (hover: hover) {
+      &:hover { background: var(--el-fill-color-light); color: var(--el-text-color-primary); }
+    }
+    &[aria-current="page"], &.active, &.open {
+      background: var(--el-color-primary-light-9);
+      color: var(--el-color-primary);
     }
   }
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .island-logo:hover { background: var(--el-fill-color-light); }
+.island-rail {
+  position: fixed;
+  bottom: var(--island-bottom);
+  inset-inline: 0;
+  margin-inline: auto;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  height: var(--island-height);
+  z-index: 105;
+  display: flex;
+  align-items: center;
+  padding: 5px 8px;
+  gap: 2px;
+  border-radius: 32px;
+  box-shadow: 0 0 0 1px var(--el-border-color-lighter), 0 5px 20px rgba(22,29,42,.14);
 
-  .island-item:hover {
-    color: var(--el-text-color-primary);
-    background: var(--el-fill-color-light);
-  }
-
-  .island-item.active:hover {
-    color: var(--el-color-primary);
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background: color-mix(in srgb, var(--el-bg-color-overlay) 53%, transparent);
+    -webkit-backdrop-filter: blur(9px) saturate(145%);
+    backdrop-filter: blur(9px) saturate(145%);
   }
 }
 
-.island-more {
-  flex-shrink: 0;
+.island-item {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  width: 78px;
+  padding: 0 4px;
+  border-radius: 24px;
+  -webkit-tap-highlight-color: transparent;
+
+  .item-label {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 1.2;
+    font-weight: 500;
+  }
+
+  @media (hover:hover) and (prefers-reduced-motion:no-preference) {
+    .item-icon { transition: transform .18s ease; }
+    &:hover .item-icon { transform: translateY(-2px); }
+  }
+}
+
+.item-icon {
+  position: relative;
+  display: flex;
+  flex: none;
 }
 
 .island-dot {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 6px;
-  height: 6px;
-  border: 2px solid var(--el-bg-color);
+  top: -2px;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--el-bg-color-overlay);
   border-radius: 50%;
   background: var(--el-color-danger);
 }
 
-.mobile-label { display: none; }
-
-.launcher-backdrop {
-  position: fixed;
-  z-index: 300;
-  inset: 0;
-  background: rgba(12,15,18,.18);
+.island-separator {
+  height: 18px;
+  width: 1px;
+  background: var(--el-border-color-light);
+  margin: 0 2px;
 }
 
 .island-launcher {
   position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: 72px;
-  width: min(320px, calc(100vw - 88px));
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: min(calc(var(--columns) * 96px + 16px), 100vw - 32px);
+  max-height: calc(100dvh - var(--island-bottom) - var(--island-height) - 24px);
+  box-sizing: border-box;
   overflow: auto;
-  padding: 18px 14px;
-  color: var(--el-text-color-primary);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 12px;
-  background: var(--el-bg-color);
-  box-shadow: 0 10px 30px rgba(0,0,0,.14);
-}
-
-.launcher-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 4px 14px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-
-  h2 {
-    margin: 0;
-    font-size: 16px;
-    line-height: 32px;
-    letter-spacing: 0;
-  }
+  overscroll-behavior: contain;
+  padding: 8px;
+  border-radius: 20px;
+  box-shadow: 0 0 0 1px var(--el-border-color-lighter), 0 8px 28px rgba(22, 29, 42, .13);
 
   button {
-    width: 32px;
-    height: 32px;
-    display: grid;
-    place-items: center;
-    color: var(--el-text-color-secondary);
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    cursor: pointer;
-
-    &:hover { background: var(--el-fill-color-light); }
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 1.3;
+    border-radius: 13px;
+    padding: 8px 4px;
+    overflow-wrap: anywhere;
+    svg { flex: none; }
   }
-}
-
-.launcher-title {
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.launcher-section { margin-top: 18px; }
-.launcher-title {
-  display: block;
-  margin: 0 0 6px 8px;
-  color: var(--el-text-color-placeholder);
 }
 
 .launcher-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 2px;
-
-  > button {
-    min-width: 0;
-    height: 44px;
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-    padding: 0 8px;
-    color: var(--el-text-color-regular);
-    border: 0;
-    border-radius: 7px;
-    background: transparent;
-    cursor: pointer;
-    text-align: left;
-    transition: color .16s ease, background .16s ease;
-
-    &:hover {
-      color: var(--el-text-color-primary);
-      background: var(--el-fill-color-light);
-    }
-
-    &.active {
-      color: var(--el-color-primary);
-      background: var(--el-fill-color-light);
-    }
-
-    > span:nth-child(2) {
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      font-size: 13px;
-      font-weight: 500;
-    }
-  }
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 4px;
+  button { min-height: 64px; flex-direction: column; }
 }
+.launcher-enter-active, .launcher-leave-active { transition: opacity .15s, transform .15s; }
+.launcher-enter-from, .launcher-leave-to { opacity: 0; transform: translateY(5px); }
 
-.launcher-icon {
-  position: relative;
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  color: currentColor;
-}
-
-.launcher-badge {
-  position: absolute;
-  top: -7px;
-  right: -9px;
-}
-
-.launcher-enter-active,
-.launcher-leave-active { transition: opacity .2s ease; }
-.launcher-enter-active .island-launcher,
-.launcher-leave-active .island-launcher { transition: transform .24s ease, opacity .2s ease; }
-.launcher-enter-from,
-.launcher-leave-to { opacity: 0; }
-.launcher-enter-from .island-launcher,
-.launcher-leave-to .island-launcher { transform: translateX(-10px); opacity: 0; }
-
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .island-nav-shell {
-    position: fixed;
-    inset: auto 0 0;
-    width: 100%;
-    height: 0;
-    flex: 0 0 0;
-  }
-
-  .island-rail {
-    position: fixed;
-    inset: auto 0 0;
-    height: calc(58px + env(safe-area-inset-bottom));
-    flex-direction: row;
-    justify-content: center;
-    gap: 0;
-    padding: 4px 8px env(safe-area-inset-bottom);
-    border-color: var(--el-border-color-lighter);
-    border-width: 1px 0 0;
-    border-radius: 0;
-    background: var(--el-bg-color);
-    box-shadow: 0 -4px 14px rgba(0,0,0,.05);
-  }
-
-  .island-logo { display: none; }
-
-  .island-primary {
-    flex: 1;
-    flex-direction: row;
-    justify-content: space-around;
-    gap: 0;
-  }
-
-  .island-item {
-    width: min(15vw, 58px);
+    padding: 0 8px 0 16px;
     height: 50px;
-    flex-direction: column;
+    gap: 4px;
+    :deep(.header.is-embedded) { gap: 2px; }
+  }
+  .island-brand {
+    font-size: 15px;
+  }
+  .island-rail {
+    padding: 4px 6px;
+    gap: 0;
+  }
+  .island-separator { display: none; }
+  .island-item {
+    width: 66px;
     gap: 3px;
-    color: var(--el-text-color-secondary);
-    border-radius: 10px;
+    padding: 0;
 
-    &.active {
-      color: var(--el-color-primary);
-      background: transparent;
-
-      &::after {
-        top: -4px;
-        right: auto;
-        left: 50%;
-        width: 22px;
-        height: 2px;
-        transform: translateX(-50%);
-        border-radius: 2px;
-      }
-    }
-
-    &:hover {
-      color: var(--el-text-color-secondary);
-      background: transparent;
-      transform: none;
-    }
-
-    &.active:hover {
-      color: var(--el-color-primary);
-      background: transparent;
+    .item-label {
+      max-width: calc(100% - 4px);
+      font-size: 10px;
     }
   }
+}
 
-  .island-more {
-    flex-shrink: 1;
-    border: 0;
-  }
-
-  .mobile-label {
-    display: block;
-    max-width: 60px;
-    overflow: hidden;
-    color: inherit;
-    font-size: 10px;
-    line-height: 1;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .island-dot { top: 5px; right: 10px; }
-
-  .island-launcher {
-    top: auto;
-    right: 0;
-    bottom: calc(58px + env(safe-area-inset-bottom));
-    left: 0;
-    width: auto;
-    max-height: min(68vh, 620px);
-    padding: 16px 12px 18px;
-    border-width: 1px 0 0;
-    border-radius: 12px 12px 0 0;
-    box-shadow: 0 -8px 24px rgba(0,0,0,.12);
-  }
-
-  .launcher-enter-from .island-launcher,
-  .launcher-leave-to .island-launcher {
-    transform: translateY(16px);
-  }
+@media (max-height: 480px) {
+  .island-item .item-label { display: none; }
+  .island-item { width: 54px; }
+  .island-nav-shell { height: 42px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .island-logo,
-  .island-item,
-  .launcher-grid > button,
-  .launcher-enter-active,
-  .launcher-leave-active,
-  .island-launcher { transition: none !important; }
+  .island-rail button, .launcher-enter-active, .launcher-leave-active { transition: none; }
 }
 </style>

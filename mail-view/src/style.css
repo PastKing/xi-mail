@@ -170,7 +170,7 @@
   --email-hover-background: #f0f5f4;
   --login-border: none;
   --form-desc-color: #6b7578;
-  --login-switch-color: #3d8b84;
+  --xi-theme-primary: #3d8b84;
   --scrollbar-track-color: #c5c3be;
   --base-border-color: #e8e6e1;
   --secondary-text-color: #8a9092;
@@ -214,7 +214,7 @@
   --email-hover-background: #1c2a28;
   --login-border: none;
   --form-desc-color: #7a8288;
-  --login-switch-color: #5aa39c;
+  --xi-theme-primary: #5aa39c;
   --scrollbar-track-color: #4a5258;
   --base-border-color: #3a424a;
   --secondary-text-color: #6b7378;
@@ -244,7 +244,7 @@
   --el-color-primary-light-9: color-mix(in srgb, var(--xi-custom-primary) 8%, white);
   --xi-gradient: linear-gradient(135deg, var(--xi-custom-primary), var(--el-color-primary-dark-2));
   --xi-gradient-hover: linear-gradient(135deg, var(--el-color-primary-dark-2), var(--xi-custom-primary));
-  --login-switch-color: var(--xi-custom-primary);
+  --xi-theme-primary: var(--xi-custom-primary);
   --choose-account-background: var(--el-color-primary-light-8);
   --email-hover-background: var(--el-color-primary-light-9);
 }

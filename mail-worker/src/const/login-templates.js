@@ -6,6 +6,9 @@ export const LOGIN_TEMPLATES = Object.freeze([
   { id: 'grid', label: 'templateGrid' },
   { id: 'envelope', label: 'templateEnvelope' },
   { id: 'passport', label: 'templatePassport' },
+  { id: 'verse', label: 'templateVerse' },
+  { id: 'crew', label: 'templateCrew' },
+  { id: 'fatfish', label: 'templateFatfish' },
 ])
 
 const ids = new Set(LOGIN_TEMPLATES.map(template => template.id))

@@ -1,4 +1,5 @@
 import { sqliteTable, text, integer} from 'drizzle-orm/sqlite-core';
+import { DEFAULT_AI_MODEL } from '../const/ai-models';
 export const setting = sqliteTable('setting', {
 	register: integer('register').default(0).notNull(),
 	receive: integer('receive').default(0).notNull(),
@@ -70,7 +71,7 @@ export const setting = sqliteTable('setting', {
 	syncDelete: integer('sync_delete').default(1).notNull(),
 	aiCode: integer('ai_code').default(0).notNull(),
 	aiCodeFilter: text('ai_code_filter').default('').notNull(),
-	aiModel: text('ai_model').default('@cf/meta/llama-3.1-8b-instruct-fast').notNull(),
+	aiModel: text('ai_model').default(DEFAULT_AI_MODEL).notNull(),
 	newEmailNotify: integer('new_email_notify').default(0).notNull()
 });
 export default setting

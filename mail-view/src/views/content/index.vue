@@ -138,8 +138,11 @@ watch(() => accountStore.currentAccountId, () => {
 
 onMounted(() => {
   if (emailStore.contentData.showUnread && email.unread === EmailUnreadEnum.UNREAD) {
-    email.unread = EmailUnreadEnum.READ;
-    emailRead([email.emailId]);
+    emailRead([email.emailId]).then(() => {
+      email.unread = EmailUnreadEnum.READ;
+    }).catch(() => {
+      // Keep the unread indicator on failure. The HTTP interceptor shows the error.
+    });
   }
 
   // 列表只带摘要，进入详情时懒加载完整正文

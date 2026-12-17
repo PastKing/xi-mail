@@ -45,6 +45,30 @@ describe('Managed interface languages',()=>{
     expect(translate.mock.calls[1][0]).toEqual([]);
     expect(remote).not.toHaveBeenCalled();
   });
+  it('flags changed source text under an existing key and updates it only on generation',async()=>{
+    const translate=vi.spyOn(provider,'translate').mockImplementation(async texts=>texts.map(text=>'Translated '+text));
+    await translation.generate(c,'en');
+    await translation.save(c,{languages:['en'],mailTranslation:true});
+    const saved=await c.env.kv.get('translation:pack:en');
+    const current=saved.sources.loginBtn;
+    saved.sources.loginBtn='旧登录文案';
+    saved.messages.loginBtn='Previous label';
+    saved.version='previous';
+    await c.env.kv.put('translation:pack:en',JSON.stringify(saved));
+    translate.mockClear();
+    expect((await translation.management(c)).packs.en.current).toBe(false);
+    expect((await translation.publicPack(c,'en')).messages.loginBtn).toBe('Previous label');
+    expect(translate).not.toHaveBeenCalled();
+    await translation.generate(c,'en');
+    expect(translate.mock.calls.map(([texts])=>texts)).toEqual([[current]]);
+    expect((await translation.management(c)).packs.en.current).toBe(true);
+    const {messages}=await translation.publicPack(c,'en');
+    expect(messages.loginBtn).toBe('Translated '+current);
+    for(const key of ['authSignIn','authCreate','loginSwitch','regSwitch','hasAccount','noAccount','languageChoose','languageSearch','languageSwitching','languageNoResults','languageSwitchFailed']){
+      expect(messages[key]).toBe('Translated '+saved.sources[key]);
+    }
+    expect(messages).not.toHaveProperty('templateVerse');
+  });
   it('localizes backend validation errors from the generated site language pack',async()=>{
     const source=apiErrorSources.apiError_attachmentSingleLimitExceeded;
     values.set('translation:config',JSON.stringify({languages:['zh','en']}));

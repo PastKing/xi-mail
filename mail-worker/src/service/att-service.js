@@ -1,6 +1,7 @@
+import { inList, insertRows } from '../lib/d1-list';
 import orm from '../entity/orm';
 import { att } from '../entity/att';
-import { and, eq, isNull, inArray, desc } from 'drizzle-orm';
+import { and, eq, isNull, desc } from 'drizzle-orm';
 import r2Service from './r2-service';
 import constant from '../const/constant';
 import fileUtils from '../utils/file-utils';
@@ -35,7 +36,7 @@ const attService = {
 
 		}
 
-		await orm(c).insert(att).values(attachments).run();
+		await insertRows(orm(c), att, attachments);
 	},
 
 	list(c, params, userId) {
@@ -210,7 +211,7 @@ const attService = {
 			attDataList.push(attData);
 		}
 
-		await orm(c).insert(att).values(attDataList).run();
+		await insertRows(orm(c), att, attDataList);
 
 		for (let att of attList) {
 			await r2Service.putObj(c, att.key, att.buff, {
@@ -241,7 +242,7 @@ const attService = {
 			delete attData.buff;
 		}
 
-		await orm(c).insert(att).values(attDataList).run();
+		await insertRows(orm(c), att, attDataList);
 
 	},
 
@@ -275,7 +276,7 @@ const attService = {
 	selectByEmailIds(c, emailIds) {
 		return orm(c).select().from(att).where(
 			and(
-				inArray(att.emailId, emailIds),
+				inList(att.emailId, emailIds),
 				eq(att.type, attConst.type.ATT),
 				eq(att.status, '0')
 			))
@@ -331,7 +332,7 @@ const attService = {
 		if (!keys || keys.length === 0) {
 			return []
 		}
-		return orm(c).select().from(att).where(and(inArray(att.key, keys), eq(att.status, '0'))).orderBy(desc(att.attId)).groupBy(att.key).all();
+		return orm(c).select().from(att).where(and(inList(att.key, keys), eq(att.status, '0'))).orderBy(desc(att.attId)).groupBy(att.key).all();
 	}
 };
 

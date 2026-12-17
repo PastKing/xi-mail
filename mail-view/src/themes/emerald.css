@@ -30,7 +30,7 @@
   --aside-right-border:       0 0 15px rgba(16,185,129,0.06);
   --choose-account-background: #d1fae5;
   --email-hover-background:   #ecfdf5;
-  --login-switch-color:       #10b981;
+  --xi-theme-primary:       #10b981;
 }
 
 .dark[data-color-theme="emerald"],

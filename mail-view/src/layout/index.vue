@@ -12,9 +12,9 @@
       :class="(uiStore.asideShow && isMobile) ? 'overlay-show' : 'overlay-hide'"
       @click="uiStore.asideShow = false"
     />
-    <IslandNav v-if="layoutMode === 'island'" />
     <div class="main-area">
       <HNav v-if="layoutMode === 'top'" />
+      <IslandNav v-else-if="layoutMode === 'island'" />
       <header v-else class="top-bar">
         <Header />
       </header>
@@ -146,36 +146,63 @@ onBeforeUnmount(() => {
 }
 
 .lm-island {
-  padding: 0;
-  background: var(--el-fill-color-extra-light);
+  --island-height: 60px;
+  --island-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  --island-clearance: calc(var(--island-height) + var(--island-bottom) + 8px);
 
   .main-area {
-    margin: 8px 8px 8px 0;
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 12px;
-    background: var(--el-bg-color);
-    background-image: none;
-    box-shadow: 0 2px 8px rgba(18,24,32,.05);
+    background: var(--el-fill-color-light);
+    background: color-mix(in srgb, var(--el-color-primary) 3%, var(--el-fill-color-extra-light));
   }
 
-  .top-bar {
-    height: 56px;
-    border-bottom-color: var(--el-border-color-extra-light);
+  :deep(.main-box-show), :deep(.main-box-hide) {
+    margin: 0 12px;
+    border-radius: 16px 16px 0 0;
     background: var(--el-bg-color);
+    box-shadow: 0 0 0 1px var(--el-border-color-lighter);
   }
-}
 
-@media (max-width: 720px) {
-  .lm-island {
-    .main-area {
-      margin: 0;
-      padding-bottom: calc(58px + env(safe-area-inset-bottom));
-      border: 0;
-      border-radius: 0;
-      box-shadow: none;
+  // 留白随列表末尾一起滚动，让最后一行可以滚到浮岛上方。
+  :deep(.virtual),
+  :deep(.session-body),
+  :deep(.main-view.box:has(> .settings-layout)),
+  :deep(.analysis),
+  :deep(.role-card-list),
+  :deep(.perm-scrollbar .el-table__body-wrapper .el-scrollbar__view),
+  :deep(.settings-body > .el-scrollbar__wrap > .el-scrollbar__view),
+  :deep(.main-view > .scrollbar > .el-scrollbar__wrap > .el-scrollbar__view),
+  :deep(.account-box > .scrollbar > .el-scrollbar__wrap > .el-scrollbar__view) {
+    &::after {
+      content: '';
+      display: block;
+      height: var(--island-clearance);
+      flex-shrink: 0;
+      grid-column: 1 / -1;
+      pointer-events: none;
+    }
+  }
+
+  :deep(.transfer-body) { padding-bottom: var(--island-clearance); }
+
+  @media (max-width: 960px) {
+    :deep(.settings-collapse-all) { bottom: var(--island-clearance); }
+  }
+
+  @media (max-width: 767px) {
+    --island-height: 56px;
+
+    :deep(.main-box-show), :deep(.main-box-hide) {
+      margin-inline: 0;
+      border-radius: 14px 14px 0 0;
     }
 
-    .top-bar { height: 54px; }
+    :deep(.account-box.show) { z-index: 110; }
+    :deep(.block-show) { z-index: 109; }
+  }
+
+  @media (max-height: 480px) {
+    --island-height: 44px;
+    --island-bottom: max(5px, env(safe-area-inset-bottom, 0px));
   }
 }
 </style>

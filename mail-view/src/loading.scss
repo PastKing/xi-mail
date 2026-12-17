@@ -7,7 +7,7 @@
   flex: none;
   box-sizing: border-box;
   font-size: 30px;
-  color: var(--el-color-primary, #409eff);
+  color: var(--xi-theme-primary, var(--el-color-primary, #6366f1));
   vertical-align: middle;
   animation: xi-turn 1.3s linear infinite;
 

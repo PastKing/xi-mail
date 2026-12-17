@@ -11,6 +11,7 @@ import emailService from '../../src/service/email-service';
 import attService from '../../src/service/att-service';
 import subWorkerService from '../../src/service/sub-worker-service';
 import starSchema from '../../src/service/star-schema-service';
+import starService from '../../src/service/star-service';
 import permService from '../../src/service/perm-service';
 import settingService from '../../src/service/setting-service';
 import analysis from '../../src/dao/analysis-dao';
@@ -164,11 +165,44 @@ describe('Admin mail loading performance',()=>{
   message(1,{text:'',content});
   const parser=vi.spyOn((await import('../../src/utils/email-utils')).default,'htmlToText');
   const result=await emailService.allList(c,{type:'receive',size:20});
-  expect(parser).toHaveBeenCalled();expect(parser.mock.calls[0][0].length).toBeLessThanOrEqual(EMAIL_LIST_HTML_LEN);
+  expect(parser).not.toHaveBeenCalled();
+  expect(seen.some(q=>q.text.includes('substr("email"."content"') && q.args.includes(EMAIL_LIST_HTML_LEN))).toBe(true);
   expect(result.list[0].text).toContain('Large readable body');expect(result.list[0].text).toHaveLength(300);
   expect(result.list[0].text).not.toContain('hidden()');expect(result.list[0].content).toBeNull();
   expect(JSON.stringify(result).length).toBeLessThan(2000);
   expect((await emailService.content(c,{emailId:1},1)).content).toBe(content);
+ });
+ it('keeps list and polling previews consistent without reading past the HTML prefix',async()=>{
+  message(1,{text:'\n\t ',content:'<title>skip</title><style>hidden</style><p>A&amp;B <b>one</b></p><div>two<br>three</div>'});
+  message(2,{text:'',content:'<!--'+'a'.repeat(EMAIL_LIST_HTML_LEN)+'--><p>too late</p>'});
+  message(3,{text:'plain\n  text',content:'<b>ignore me</b>'});
+  const result=await list();
+  const latest=await emailService.latest(c,{accountId:10,allReceive:0,emailId:0},1);
+  for(const rows of [result.list,latest]){
+   expect(rows.map(m=>m.text)).toEqual(['plain text','','A&B one two three']);
+   expect(rows.every(m=>m.content===null)).toBe(true);
+  }
+ });
+ it('uses the same bounded previews and groups starred attachments in one lookup',async()=>{
+  for(let i=1;i<=53;i++){
+   message(i,{text:'',content:'<p>Star&#160;'+i+'</p>'});
+   insert('star',{star_id:i,user_id:1,email_id:i});
+  }
+  attService.selectByEmailIds.mockResolvedValue([{emailId:53,attId:1},{emailId:52,attId:2},{emailId:53,attId:3}]);
+  const {list:rows}=await starService.list(c,{size:500},1);
+  expect(rows).toHaveLength(50);
+  expect(rows[0].text).toBe('Star 53');
+  expect(rows[0].attList.map(a=>a.attId)).toEqual([1,3]);
+  expect(rows[2].attList).toEqual([]);
+  expect(attService.selectByEmailIds).toHaveBeenCalledTimes(1);
+  expect((await starService.list(c,{emailId:1,size:20},1)).list).toEqual([]);
+  expect(attService.selectByEmailIds).toHaveBeenCalledTimes(1);
+ });
+ it('preserves inline words, split entities and whole characters at preview boundaries',async()=>{
+  message(1,{text:'',content:'<p>'+' '.repeat(1018)+'A&amp;B <b>re</b>ad</p>'});
+  message(2,{text:'',content:'<p>'+'a'.repeat(299)+'📩end</p>'});
+  const result=await list();
+  expect(result.list.map(row=>row.text)).toEqual(['a'.repeat(299),'A&B read']);
  });
 });
 

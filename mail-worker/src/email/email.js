@@ -239,7 +239,7 @@ export async function email(message, env, ctx) {
 		await Promise.all([
 			notifyFeishu({ env }, emailRow),
 			tgBotStatus === settingConst.tgBotStatus.OPEN && tgChatId
-				? telegramService.sendEmailToBot({ env }, emailRow) : undefined,
+				? telegramService.sendEmailToBot({ env }, emailRow, account) : undefined,
 		]);
 
 		//转发到其他邮箱

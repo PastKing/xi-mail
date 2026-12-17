@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 310" fill="none" stroke="#30685f">
+  <defs>
+    <clipPath id="globe"><circle cx="240" cy="153" r="124"/></clipPath>
+    <pattern id="hatch" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(30)">
+      <path d="M1 0v4" stroke-width="2"/>
+    </pattern>
+    <g id="stamp">
+      <circle r="61" stroke-width="4"/><circle r="54" stroke-width="2"/><circle r="47" stroke-dasharray="2 4" stroke-width="3"/>
+      <path d="M-27-15h54v33h-54zM-27-15L0 4l27-19M-27 18l17-20M27 18L10-2" stroke-width="3"/>
+      <path d="M-14-29h28m-28 60h28" stroke-width="4"/>
+    </g>
+  </defs>
+  <g transform="rotate(-18 240 153)">
+    <circle cx="240" cy="153" r="124" stroke-width="2.6"/>
+    <circle cx="240" cy="153" r="132" stroke-dasharray="1 5" stroke-width="4"/>
+    <g clip-path="url(#globe)">
+      <ellipse cx="240" cy="153" rx="55" ry="124"/>
+      <ellipse cx="240" cy="153" rx="100" ry="124"/>
+      <path d="M240 29v248M106 153h268m-268-62q134 45 268 0M106 215q134-45 268 0M106 23q134 98 268 0M106 283q134-98 268 0"/>
+      <g fill="url(#hatch)" stroke-width="1.6">
+        <path d="M224 10l-42 18-64 62 2 52 27 27 31-14 15-27 32-6 10-19-24-19-24 7-6-30 32-14z"/>
+        <path d="M157 178l23-7 39 9 16 27-27 19-10 29-8 24-12-41-16-9-11-29z"/>
+        <path d="M237 114l14-14 14-1-3-19 17 12 3-21 37-2 36 26 24 46-16 19-15-29-12 17-12-8-8 19-11-9-17-22-9 9-22-13 12-5-6-12z"/>
+        <path d="M268 139l17 5 8 22 16 8-21 35-10 22-17-21-3-26-24-10 8-27zM317 218l8-31 29 8 4 24-13 6z"/>
+      </g>
+    </g>
+  </g>
+  <path d="M91 199C-48 165 138 29 198 101S305 268 408 115" stroke-dasharray="6 7" stroke-width="3"/>
+  <path d="M346 103l42-12-36-34 10-4 50 30 40-10q22 2 2 10l-40 13-29 44-10 2 12-39-36 7-10 12-7 2 2-19-14-13 7-3z" fill="#22564e" stroke-width="2" transform="rotate(-12 400 86)"/>
+  <g transform="translate(107 208) rotate(19)" stroke="#aa563a" opacity=".94">
+    <use href="#stamp"/>
+    <path d="M59-19q20-14 42-1t43-1M61-6q20-14 42-1t43-1M61 7q20-14 42-1t43-1M59 20q20-14 42-1t43-1" stroke-width="3"/>
+  </g>
+  <g transform="translate(365 212) rotate(-16)" stroke="#9b783c" stroke-width="2" opacity=".85">
+    <rect x="-55" y="-40" width="110" height="80" rx="10"/>
+    <rect x="-50" y="-35" width="100" height="70" rx="6"/>
+    <path d="M-29 19h58M-20 23v-43h39v43m-43-43h48m-14-1v-5h-20v5M-30 15v-21h10M30 15v-21H20"/>
+    <path d="M-8 18V-6q8-16 16 0v24M-14-15h28" stroke-width="4"/>
+  </g>
+</svg>

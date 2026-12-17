@@ -20,7 +20,7 @@
           <button type="button" class="xi-icon-button selection-action" :aria-label="$t('delete')" @click="handleDelete"><Icon icon="mingcute:delete-2-line" width="18" height="18" /></button>
         </el-tooltip>
         <el-tooltip v-if="getSelectedMailsIds().length > 0 && showUnread && hasPerm('email:delete')" :content="$t('markAsRead')" placement="top" :trigger-keys="[]">
-          <button type="button" class="xi-icon-button selection-action" :aria-label="$t('markAsRead')" @click="handleRead"><Icon icon="mingcute:mail-open-line" width="18" height="18" /></button>
+          <button type="button" class="xi-icon-button selection-action" :aria-label="$t('markAsRead')" :disabled="reading" @click="handleRead"><Icon icon="mingcute:mail-open-line" width="18" height="18" /></button>
         </el-tooltip>
         <el-tooltip v-if="selectedSenderDomains.length && hasPerm('setting:set')" :content="$t('blockSelectedSenderDomainsAction',{count:selectedSenderDomains.length})" placement="top" :trigger-keys="[]">
           <button type="button" class="xi-icon-button selection-action" :aria-label="$t('blockSelectedSenderDomainsAction',{count:selectedSenderDomains.length})" @click="emit('block-selected-sender-domains', selectedSenderDomains)"><Icon icon="mingcute:shield-line" width="18" height="18" /></button>
@@ -36,7 +36,7 @@
           <template #dropdown><el-dropdown-menu>
             <slot name="more-actions"></slot>
             <el-dropdown-item v-if="getSelectedMailsIds().length > 0 && hasPerm('email:delete')" @click="handleDelete"><Icon icon="mingcute:delete-2-line" width="18" height="18" />{{ $t('delete') }}</el-dropdown-item>
-            <el-dropdown-item v-if="getSelectedMailsIds().length > 0 && showUnread && hasPerm('email:delete')" @click="handleRead"><Icon icon="mingcute:mail-open-line" width="18" height="18" />{{ $t('markAsRead') }}</el-dropdown-item>
+            <el-dropdown-item v-if="getSelectedMailsIds().length > 0 && showUnread && hasPerm('email:delete')" :disabled="reading" @click="handleRead"><Icon icon="mingcute:mail-open-line" width="18" height="18" />{{ $t('markAsRead') }}</el-dropdown-item>
             <el-dropdown-item v-if="selectedSenderDomains.length && hasPerm('setting:set')" @click="emit('block-selected-sender-domains', selectedSenderDomains)"><Icon icon="mingcute:shield-line" width="18" height="18" />{{ $t('blockSelectedSenderDomainsAction',{count:selectedSenderDomains.length}) }}</el-dropdown-item>
             <el-dropdown-item v-if="selectedSenderAddresses.length" @click="copyAddressList(selectedSenderAddresses)"><Icon icon="mingcute:copy-2-line" width="18" height="18" />{{ $t('copySelectedSenders',{count:selectedSenderAddresses.length}) }}</el-dropdown-item>
             <el-dropdown-item v-if="selectedRecipientAddresses.length" @click="copyAddressList(selectedRecipientAddresses)"><Icon icon="mingcute:inbox-line" width="18" height="18" />{{ $t('copySelectedRecipients',{count:selectedRecipientAddresses.length}) }}</el-dropdown-item>
@@ -49,7 +49,8 @@
         <span v-if="props.type === 'all-email' || total" class="email-count" role="status">
           {{ $t('emailCount', {total: total ?? '—'}) }}
         </span>
-        <el-tooltip v-if="canToggleAccount" :content="accountShow ? $t('hideAccountList') : $t('showAccountList')" placement="bottom">
+        <el-tooltip v-if="canToggleAccount" :content="accountShow ? $t('hideAccountList') : $t('showAccountList')"
+                    placement="bottom-end" :popper-options="rightEdgePopper" :enterable="false">
           <Icon class="icon" width="18" height="18"
                 :icon="accountShow ? 'mingcute:layout-leftbar-close-line' : 'mingcute:layout-leftbar-open-line'"
                 @click="changeAccountShow"/>
@@ -205,7 +206,7 @@
               <span>{{ t('editDraft') }}</span>
             </div>
           </el-dropdown-item>
-          <el-dropdown-item v-if="['email'].includes(props.type)" @click="emailRead(rightClickEmail.emailId)" >
+          <el-dropdown-item v-if="['email'].includes(props.type)" :disabled="reading" @click="emailRead(rightClickEmail.emailId)" >
             <template #default>
               <div class="right-dropdown-item">
                 <Icon icon="mingcute:mail-open-line" width="18" height="18" />
@@ -283,6 +284,7 @@
 
 <script setup>
 import {Icon} from "@iconify/vue";
+import {rightEdgePopper} from '@/config/toolbar-popper.js'
 import skeletonBlock from "@/components/email-scroll/skeleton/index.vue"
 import {computed, onActivated, reactive, ref, watch, nextTick, onMounted, onUnmounted } from "vue";
 import {useEmailStore} from "@/store/email.js";
@@ -731,25 +733,31 @@ function changeAccountShow() {
   uiStore.accountShow = !uiStore.accountShow;
 }
 
-const handleRead = () => {
-  const emailIds = getSelectedMailsIds();
-  props.emailRead(emailIds);
-  localRead(emailIds);
+const reading = ref(false)
+
+function handleRead() {
+  return markRead(emailList.filter(item => item.checked))
 }
 
 function emailRead(emailId) {
-  props.emailRead([emailId])
-  localRead([emailId]);
+  return markRead(emailList.filter(item => item.emailId === emailId))
 }
 
-function localRead(emailIds) {
-  emailIds.forEach(emailId => {
-    const index = emailList.findIndex(email => email.emailId === emailId);
-    if (index > -1) {
-      emailList[index].unread = EmailUnreadEnum.READ;
-      emailList[index].checked = false;
+async function markRead(items) {
+  if (reading.value || !items.length) return
+  const ids = items.filter(item => item.unread === EmailUnreadEnum.UNREAD).map(item => item.emailId)
+  reading.value = true
+  try {
+    if (ids.length) await props.emailRead(ids)
+    for (const item of items) {
+      item.unread = EmailUnreadEnum.READ
+      item.checked = false
     }
-  })
+  } catch {
+    // The request interceptor reports the failure. Keep the selection for retry.
+  } finally {
+    reading.value = false
+  }
 }
 
 async function rightDelete({ emailId, isDraft }) {

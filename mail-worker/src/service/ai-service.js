@@ -1,6 +1,6 @@
 import emailUtils from '../utils/email-utils';
 import { settingConst } from '../const/entity-const';
-import { resolveAiModel } from '../const/ai-models';
+import { codeModelOptions, resolveAiModel } from '../const/ai-models';
 
 const CODE_MIN_LEN = 4;
 const CODE_MAX_LEN = 12;
@@ -67,7 +67,7 @@ const aiService = {
 					}
 				],
 				temperature: 0,
-				max_tokens: 64
+				...codeModelOptions(model)
 			});
 
 			const code = this.parseAiCode(result);
@@ -80,12 +80,25 @@ const aiService = {
 	},
 
 	parseAiCode(result) {
-		const raw = typeof result === 'string'
-			? result
-			: result?.response || result?.result || '';
-
-		let parsed = raw;
+		// 只取最终答复，忽略推理过程、工具调用和因长度限制而截断的答复。
+		const data = result?.result ?? result;
+		const choice = data?.choices?.[0];
+		if (choice?.finish_reason === 'length' || data?.status === 'incomplete') return '';
+		let parsed = data;
+		if (choice) {
+			parsed = choice.message?.content;
+		} else if (Array.isArray(data?.output)) {
+			const message = data.output.find(item => item?.type === 'message' && item.role === 'assistant');
+			parsed = message?.content?.find?.(part => part?.type === 'output_text')?.text;
+		} else if (typeof data !== 'string') {
+			parsed = data?.response ?? data?.output_text ?? result?.result;
+		}
+		if (Array.isArray(parsed)) {
+			parsed = parsed.find(part => part?.type === 'text' || part?.type === 'output_text')?.text;
+		}
 		if (typeof parsed === 'string') {
+			parsed = parsed.replace(/<think>[\s\S]*?<\/think>/gi, '');
+			if (/<\/?think>/i.test(parsed)) return '';
 			const jsonMatch = parsed.match(/\{[\s\S]*\}/);
 			if (!jsonMatch) {
 				return '';

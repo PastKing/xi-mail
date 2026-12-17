@@ -1,8 +1,9 @@
+import { inList } from '../lib/d1-list';
 import orm from '../entity/orm';
 import email from '../entity/email';
 import { emailBriefColumns, applyMailPreviews } from '../lib/email-list-columns';
 import { attConst, emailConst, isDel, settingConst } from '../const/entity-const';
-import { and, desc, eq, gt, inArray, lt, count, asc, sql, ne, or, lte, gte } from 'drizzle-orm';
+import { and, desc, eq, gt, lt, count, asc, sql, ne, or, lte, gte } from 'drizzle-orm';
 import { star } from '../entity/star';
 import settingService from './setting-service';
 import accountService from './account-service';
@@ -111,7 +112,7 @@ const emailService = {
 			query.orderBy(desc(email.emailId));
 		}
 
-		let list = await query.limit(size).all();
+		const list = await query.limit(size).all();
 
 		const totalRow = skipStats ? null : await orm(c).select({ total: count() }).from(email)
 			.innerJoin(
@@ -135,11 +136,7 @@ const emailService = {
 			))
 			.orderBy(desc(email.emailId)).limit(1).get();
 
-		list = list.map(item => ({
-			...item,
-			isStar: item.starId != null ? 1 : 0
-		}));
-
+		for (const item of list) item.isStar = item.starId != null ? 1 : 0;
 
 		await this.emailAddAtt(c, list);
 
@@ -161,7 +158,7 @@ const emailService = {
 
 		if (syncDelete === settingConst.syncDelete.OPEN) {
 			const ownedRows = await orm(c).select({ emailId: email.emailId }).from(email)
-				.where(and(eq(email.userId, userId), inArray(email.emailId, emailIdList)))
+				.where(and(eq(email.userId, userId), inList(email.emailId, emailIdList)))
 				.all();
 			const ownedIds = ownedRows.map(row => row.emailId);
 			if (ownedIds.length) {
@@ -173,7 +170,7 @@ const emailService = {
 		await orm(c).update(email).set({ isDel: isDel.DELETE }).where(
 			and(
 				eq(email.userId, userId),
-				inArray(email.emailId, emailIdList)))
+				inList(email.emailId, emailIdList)))
 			.run();
 	},
 
@@ -533,7 +530,7 @@ const emailService = {
 		const { noRecipient  } = await settingService.query(c);
 
 		//查询所有收件人账号信息
-		let accountList = await orm(c).select().from(account).where(inArray(account.email, receiveEmail)).all();
+		let accountList = await orm(c).select().from(account).where(inList(account.email, receiveEmail)).all();
 
 		//查询所有收件人权限身份
 		const userIds = accountList.map(accountRow => accountRow.userId);
@@ -756,12 +753,12 @@ const emailService = {
 		emailIds = emailIds.split(',').map(Number);
 		await attService.removeByEmailIds(c, emailIds);
 		await starService.removeByEmailIds(c, emailIds);
-		await orm(c).delete(email).where(inArray(email.emailId, emailIds)).run();
+		await orm(c).delete(email).where(inList(email.emailId, emailIds)).run();
 	},
 
 	async physicsDeleteUserIds(c, userIds) {
 		await attService.removeByUserIds(c, userIds);
-		await orm(c).delete(email).where(inArray(email.userId, userIds)).run();
+		await orm(c).delete(email).where(inList(email.userId, userIds)).run();
 	},
 
 	updateEmailStatus(c, params) {
@@ -780,7 +777,7 @@ const emailService = {
 			})
 			.from(email)
 			.where(and(
-				inArray(email.userId, userIds),
+				inList(email.userId, userIds),
 				eq(email.type, type),
 				eq(email.isDel, del),
 				ne(email.status, emailConst.status.SAVING),
@@ -1013,15 +1010,19 @@ const emailService = {
 	},
 
 	async read(c, params, userId) {
-		const { emailIds } = params;
+		const emailIds = params?.emailIds;
 		if (!Array.isArray(emailIds) || emailIds.length === 0) {
 			return;
 		}
-		const ids = emailIds.map(Number).filter(id => Number.isInteger(id));
+		const ids = [...new Set(emailIds.map(verifyUtils.positiveId).filter(Boolean))];
 		if (ids.length === 0) {
 			return;
 		}
-		await orm(c).update(email).set({ unread: emailConst.unread.READ }).where(and(eq(email.userId, userId), inArray(email.emailId, ids))).run();
+		await orm(c).update(email).set({ unread: emailConst.unread.READ }).where(and(
+			eq(email.userId, userId),
+			eq(email.unread, emailConst.unread.UNREAD),
+			inList(email.emailId, ids)
+		)).run();
 	}
 };
 

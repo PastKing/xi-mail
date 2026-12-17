@@ -1,4 +1,5 @@
 import { parseHTML } from 'linkedom';
+import { rewriteDocumentImages } from '../lib/attachment-images';
 import sessionService from './session-service';
 import permService from './perm-service';
 import { isObjectKey } from '../utils/object-key-policy';
@@ -78,11 +79,7 @@ const attachmentAccess = {
 export function rewriteAttachmentImages(html, urls) {
   if (!html || !Object.keys(urls).length) return html;
   const {document}=parseHTML(html);
-  for (const element of document.querySelectorAll('img')) {
-    const src=element.getAttribute('src') || '';
-    const key=src.startsWith('{{domain}}')?src.slice(10):(()=>{try {const path=new URL(src,'https://local.invalid').pathname;return decodeURIComponent(path).replace(/^\/(?:api\/oss\/)?/,'');}catch{return '';}})();
-    if (Object.hasOwn(urls,key)) element.setAttribute('src',urls[key]);
-  }
+  rewriteDocumentImages(document, urls);
   return document.toString();
 }
 export default attachmentAccess;

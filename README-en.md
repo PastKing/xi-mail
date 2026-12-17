@@ -8,7 +8,7 @@
 
 A fork of [cloud-mail](https://github.com/maillab/cloud-mail) with a full UI redesign and a growing feature set
 
-[![Version](https://img.shields.io/badge/Version-v3.6.20-6366f1)](https://github.com/PastKing/xi-mail/releases)
+[![Version](https://img.shields.io/badge/Version-v3.6.21-6366f1)](https://github.com/PastKing/xi-mail/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/PastKing/xi-mail?style=flat&color=6366f1)](https://github.com/PastKing/xi-mail/stargazers)
 [![Telegram](https://img.shields.io/badge/Telegram-@pk__oa-26A5E4?logo=telegram)](https://t.me/pk_oa)
@@ -23,9 +23,9 @@ With a single domain hosted on Cloudflare you can deploy a complete mail platfor
 
 ## 📸 Preview
 
-| Login template | Floating Island |
+| Verse login template | Floating Island |
 |:---:|:---:|
-| ![Editorial login template](doc/images/template/Editorial.png) | ![Floating Island navigation](doc/images/layout/FloatingIsland.png) |
+| ![Verse login template](doc/images/template/Verse.png) | ![Floating Island navigation](doc/images/layout/FloatingIsland.png) |
 | **Domain management** | **Analytics** |
 | ![Domain management](doc/images/system-setting-domain.png) | ![Analytics](doc/images/analysis.png) |
 
@@ -37,7 +37,7 @@ More screenshots: [online preview](https://xi-mail-docs.azx.us/en/guide/preview)
 - **Domains and filtering**: manage domains in the dashboard, with sender allowlists, blocklists and keyword filters.
 - **Users and permissions**: tiered roles, invitation codes, mailbox transfers, expiring inbox-sharing links and session management.
 - **Provider sign-in**: connect NodeLoc, Telegram, Discord, GitHub, Google or LinuxDo to an existing mailbox.
-- **Appearance**: six login templates, six color themes and four navigation layouts, with mobile support and English/Chinese UI.
+- **Appearance**: Nine login templates, four navigation layouts, custom theme colors, interface languages and email translation.
 - **Flexible deployment**: deploy together or with a standalone frontend; connect multiple Workers and receiving sub-workers.
 - **API integration**: query mail with a global API token for use in other tools.
 

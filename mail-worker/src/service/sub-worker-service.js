@@ -1,7 +1,8 @@
+import { inList } from '../lib/d1-list';
 import orm from '../entity/orm';
 import subWorker from '../entity/sub-worker';
 import email from '../entity/email';
-import { and, eq, gte, inArray } from 'drizzle-orm';
+import { and, eq, gte } from 'drizzle-orm';
 import { emailConst, isDel, settingConst } from '../const/entity-const';
 import emailUtils from '../utils/email-utils';
 import settingService from './setting-service';
@@ -154,7 +155,7 @@ const subWorkerService = {
 		await Promise.all([
 			notifyFeishu(c, emailRow),
 			tgBotStatus === settingConst.tgBotStatus.OPEN && tgChatId
-				? telegramService.sendEmailToBot(c, emailRow).catch(e => console.error('子 Worker 邮件转发 TG 失败:', e?.message))
+				? telegramService.sendEmailToBot(c, emailRow, account).catch(e => console.error('子 Worker 邮件转发 TG 失败:', e?.message))
 				: undefined,
 		]);
 	},
@@ -180,7 +181,7 @@ const subWorkerService = {
 
 			// message_id 没有索引，用 create_time 索引缩小范围（同步时原样保存了子 Worker 的收信时间）
 			const minTime = rows.map(row => row.create_time).filter(Boolean).sort()[0];
-			const idFilter = inArray(email.messageId, rows.map(row => syncMessageId(sw.id, row.email_id)));
+			const idFilter = inList(email.messageId, rows.map(row => syncMessageId(sw.id, row.email_id)));
 			const existing = await orm(c).select({ messageId: email.messageId }).from(email)
 				.where(minTime ? and(gte(email.createTime, minTime), idFilter) : idFilter)
 				.all();

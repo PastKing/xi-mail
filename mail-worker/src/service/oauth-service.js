@@ -1,7 +1,8 @@
+import { inList } from '../lib/d1-list';
 import BizError from '../error/biz-error';
 import orm from '../entity/orm';
 import { oauth } from '../entity/oauth';
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import userService from './user-service';
 import loginService from './login-service';
 import oauthConfigService, { requireProvider } from './oauth-config-service';
@@ -116,7 +117,7 @@ const oauthService = {
   async deleteByUserId(c, id) { await this.deleteByUserIds(c, [id]); },
   async deleteByUserIds(c, ids) {
     await oauthBindingService.deleteByUserIds(c, ids);
-    await orm(c).delete(oauth).where(inArray(oauth.userId, ids)).run();
+    await orm(c).delete(oauth).where(inList(oauth.userId, ids)).run();
   },
   async clearNoBindOathUser(c) { await orm(c).delete(oauth).where(eq(oauth.userId, 0)).run(); },
 };

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 530" fill="#2c3028">
+  <defs>
+    <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".85"/></pattern>
+    <pattern id="lines" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(31)"><path d="M0 0v5" stroke="#25271f" stroke-width="2"/></pattern>
+    <pattern id="wood" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 1h6" stroke="#f7f3e8" stroke-width="1.4"/></pattern>
+    <path id="tree" d="M0 0l-7 23 4-2-10 20 6-4-10 21 7-3-12 19 19-2v9h6v-9l19 2-12-19 7 3-10-21 6 4-10-20 5 2Z"/>
+    <g id="trees">
+      <use href="#tree" transform="translate(0 17) scale(.63)"/>
+      <use href="#tree" transform="translate(18 6) scale(.81)"/>
+      <use href="#tree" transform="translate(34 21) scale(.65)"/>
+      <use href="#tree" transform="translate(52 -4)"/>
+    </g>
+    <g id="letter" stroke="#2c3028" stroke-width="2.5" stroke-linejoin="round">
+      <rect width="78" height="48" fill="#f7f3e8"/>
+      <path d="M0 48l39-30 39 30" fill="url(#dots)"/>
+      <path d="M0 0l39 29L78 0" fill="#f7f3e8"/>
+    </g>
+    <clipPath id="disc"><circle cx="280" cy="264" r="237"/></clipPath>
+  </defs>
+  <g clip-path="url(#disc)">
+    <path fill="url(#dots)" opacity=".36" d="M0 0h560v530H0z"/>
+    <circle cx="374" cy="164" r="97" fill="#d34a32"/>
+    <circle cx="374" cy="164" r="97" fill="url(#dots)" opacity=".28"/>
+    <g fill="#f7f3e8">
+      <path d="M212 125h227l-66-6q-25-19-56-9-16-28-49 0zM295 175h230l-18-22-45 2-58 14z"/>
+      <path d="M19 154h192l-39-5-34-15-107 7z"/>
+    </g>
+    <path fill="#f7f3e8" stroke="#34352e" stroke-width="2" d="M6 268l99-84 58 32 73-54 80 61 67-21 103 52 74-43v284H6z"/>
+    <path fill="url(#lines)" d="M6 268l99-84 30 49-9-7-42 45 152-109-54 88 51-18-9 28 159-58-82 70 77-19 112-1 70-41v110H6z"/>
+    <path d="M0 281l91-30 52 26 107-22 67 11 158-60 85 20v148H0z"/>
+    <path fill="url(#wood)" opacity=".72" d="M0 281l91-30 52 26 107-22 67 11 158-60 85 20v148H0z"/>
+    <path fill="#f7f3e8" d="M0 317l86-30 135 30 225-43 114 37v219H0z"/>
+    <path fill="url(#dots)" d="M0 317l86-30 135 30 225-43 114 37v219H0z"/>
+    <use href="#trees" transform="translate(43 201) scale(1.35)"/>
+    <use href="#trees" transform="translate(117 267) scale(.65)"/>
+    <use href="#trees" transform="translate(385 267) scale(.58)"/>
+    <use href="#trees" transform="translate(446 222) scale(1.28)"/>
+    <path d="M0 301q235 17 524 158l36 71H0zM560 297q-102 21-255 100l255 72z"/>
+    <path fill="url(#wood)" d="M0 301q235 17 524 158l36 71H0zM560 297q-102 21-255 100l255 72z"/>
+    <path fill="#f7f3e8" d="M395 307Q247 351 320 379t-93 146h146q125-103 4-147t18-71"/>
+    <path d="M407 425q83 15 119-5l34 108H72l41-48 122-24-3 22z"/>
+  </g>
+  <g stroke="#2c3028" stroke-width="4" stroke-linejoin="round">
+    <path fill="#c6422c" d="M167 235q1-42 43-42h98q39 0 39 42v69H167z"/>
+    <path fill="#992b20" d="M167 286h179v21H167z"/>
+    <path fill="#c6422c" d="M299 193q-43 4-43 44v70h91v-70q-1-42-48-44"/>
+    <path fill="url(#dots)" d="M299 202q-33 6-33 42v53h70v-57q-4-36-37-38"/>
+    <path d="M276 239h50v9h-50z"/>
+    <path fill="#c6422c" d="M211 245v-96h54v31h-45v65z"/>
+    <circle cx="215" cy="247" r="10" fill="#f7f3e8"/>
+    <path d="M153 306h211v11H153zM193 317h36v168h-36z"/>
+    <path fill="#f7f3e8" d="M194 317h14v168h-14z"/>
+    <path d="M224 368l52-52h18l-70 73z"/>
+  </g>
+  <path fill="none" stroke="#2c3028" stroke-width="2" stroke-dasharray="5 5" d="M39 170C-6 52 176 27 159 73S61 19 234 2"/>
+  <use href="#letter" transform="translate(65 62) rotate(-18) scale(.95)"/>
+  <use href="#letter" transform="translate(203 26) rotate(15) scale(.63)"/>
+  <use href="#letter" transform="translate(453 154) rotate(-23) scale(.62)"/>
+  <path d="M315 75q16-1 24 8 9-14 29-16-19 7-28 25-10-12-25-17M396 99q9-2 16 4 5-8 19-9-12 4-19 15-6-8-16-10"/>
+  <g stroke="#2c3028" stroke-width="2" fill="none">
+    <path d="M174 470l-18-26 8 26-23-12 26 26m-41-96-29-34 19 45-24-9m366-20 14-32-22 23 2-22-14 36"/>
+  </g>
+</svg>

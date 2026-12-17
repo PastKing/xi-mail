@@ -1,14 +1,15 @@
-const customColorPattern = /^#[0-9a-f]{6}$/i
+import { normalizeColorTheme } from '../../../mail-worker/src/const/color-themes.js'
 
-export function applyColorTheme(theme) {
+export function applyColorTheme(value) {
+  const theme = normalizeColorTheme(value)
   const root = document.documentElement
-  if (typeof theme === 'string' && customColorPattern.test(theme)) {
+  if (theme.startsWith('#')) {
     root.dataset.colorTheme = 'custom'
-    root.style.setProperty('--xi-custom-primary', theme.toLowerCase())
+    root.style.setProperty('--xi-custom-primary', theme)
     return
   }
 
-  root.dataset.colorTheme = theme || 'indigo'
+  root.dataset.colorTheme = theme
   root.style.removeProperty('--xi-custom-primary')
 }
 

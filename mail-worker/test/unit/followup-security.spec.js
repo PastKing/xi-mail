@@ -184,6 +184,50 @@ describe('Telegram mail capabilities', () => {
     if (failure === 'banned-user') db.exec('UPDATE user SET status=1 WHERE user_id=10');
     expect(await mailLinkService.read(c, token)).toBeNull();
   });
+  it.each(['inbound','sync'])('opens only a new %s notification delivered after mailbox removal', async source => {
+    const old = await mailLinkService.issue(c, {emailId:1,userId:10,accountId:1});
+    db.exec('UPDATE account SET is_del=1 WHERE account_id=1');
+    c.env.admin = 'owner@owned.example';
+    const settings = {domainList:['@owned.example'], tgChatId:'1234', tgBotStatus:0, tgBotToken:'test',
+      customDomain:'https://mail.example.test', aiCode:1, forwardStatus:1, ruleType:0};
+    vi.spyOn(settingService, 'query').mockResolvedValue(settings);
+    const remote = vi.spyOn(globalThis,'fetch').mockImplementation(async () => Response.json({ok:true}));
+    if (source === 'inbound') {
+      const msg = {from:'notice@example.test',to:'owner@owned.example',setReject:vi.fn(),
+        raw:new Response('From: notice@example.test\r\nTo: owner@owned.example\r\nSubject: Sample\r\n\r\nFresh delivery').body};
+      await receiveEmail(msg,c.env,{});
+      expect(msg.setReject).not.toHaveBeenCalled();
+    } else {
+      await subWorkerService.importRow(c,{id:1},{email_id:45,send_email:'notice@example.test',to_email:'owner@owned.example',text:'Fresh delivery'},settings);
+    }
+    expect(remote).toHaveBeenCalledTimes(1);
+    const button = JSON.parse(remote.mock.calls[0][1].body).reply_markup.inline_keyboard[0][0];
+    const token = new URL(button.web_app.url).pathname.split('/').pop();
+    expect(await mailLinkService.read(c, old)).toBeNull();
+    expect(await mailLinkService.read(c, token,true)).toMatchObject({emailId:2,accountId:1,userId:10,text:expect.stringContaining('Fresh delivery')});
+    expect(await telegramService.getEmailContent(c,{token})).toContain('Fresh delivery');
+    expect(db.prepare('SELECT is_del FROM account WHERE account_id=1').get().is_del).toBe(1);
+  });
+  it.each([
+    'UPDATE email SET is_del=1', 'UPDATE email SET status=7', 'UPDATE email SET type=1',
+    'UPDATE account SET user_id=20', 'UPDATE account SET is_del=0', "UPDATE account SET email='retired:1:owner@owned.example'",
+    'DELETE FROM account', 'UPDATE user SET status=1', 'UPDATE user SET is_del=1'
+  ])('rejects retained delivery after %s',async change=>{
+    db.exec('UPDATE account SET is_del=1');
+    const msg = {emailId:1,userId:10,accountId:1,type:0,status:0,isDel:0};
+    const token = await mailLinkService.issue(c,msg,{accountId:1,userId:10,isDel:1});
+    expect(await mailLinkService.read(c,token)).toBeTruthy();
+    db.exec(change);
+    expect(await mailLinkService.read(c,token,true)).toBeNull();
+  });
+  it('checks ownership and received status before issuing retained delivery links',async()=>{
+    const mailbox = {userId:10,accountId:1,isDel:1};
+    const msg = {emailId:1,userId:10,accountId:1,type:0,status:0,isDel:0};
+    for(const edit of [{accountId:2},{userId:20},{type:1},{status:7},{isDel:1}]) {
+      expect(await mailLinkService.issue(c,{...msg,...edit},mailbox)).toBeNull();
+    }
+    expect(c.env.kv.put).not.toHaveBeenCalled();
+  });
   it('issues a separate single-mail capability for catch-all mail without a registered mailbox', async () => {
     seedUnassigned();
     const token = await mailLinkService.issue(c, unassigned);

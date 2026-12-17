@@ -23,6 +23,8 @@ import webhookConfig from '../../src/service/resend-webhook-config-service';
 import cryptoUtils from '../../src/utils/crypto-utils';
 import jwtUtils from '../../src/utils/jwt-utils';
 import { email as emailTable } from '../../src/entity/email';
+import { att as attachmentTable } from '../../src/entity/att';
+import { d1Diagnostic } from '../../src/lib/d1-diagnostic';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { trustedStateChangeOrigin } from '../../src/security/response-headers';
 import { dbInit } from '../../src/init/init';
@@ -30,7 +32,10 @@ import KvConst from '../../src/const/kv-const';
 
 function d1(db) {
   const prepare = (sql, params = []) => ({
-    bind: (...values) => prepare(sql, values),
+    bind: (...values) => {
+      if (values.length > 100) throw new Error('D1: too many SQL variables');
+      return prepare(sql, values);
+    },
     run: async () => ({ success: true, meta: db.prepare(sql).run(...params) }),
     all: async () => ({ success: true, results: db.prepare(sql).all(...params) }),
     first: async () => db.prepare(sql).get(...params) || null,
@@ -87,6 +92,62 @@ beforeEach(() => {
   vi.spyOn(subWorkerService, 'syncAll').mockResolvedValue(undefined);
 });
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); sql.close(); });
+
+describe.skipIf(!DatabaseSync)('D1 parameter budget', () => {
+  const ids = Array.from({length: 500}, (_, i) => i + 1);
+  beforeEach(() => {
+    sql.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<501)
+      INSERT INTO email(email_id,user_id,unread,is_del) SELECT i,CASE WHEN i=100 THEN 20 ELSE 10 END,0,0 FROM n;`);
+  });
+  it('reports the D1 cause without recording SQL or parameter values', () => {
+    const err = new Error('Failed query: SELECT private_data', {cause:new Error('D1_ERROR: too many SQL variables')});
+    err.stack = 'private data\n at Object.read (index.js:111:7)';
+    err.cause.stack = 'D1_ERROR: too many SQL variables\n at cloudflare-internal:d1-api:191:19';
+    expect(d1Diagnostic(err)).toEqual({message:'D1 parameter-limit',frames:['index.js:111:7','cloudflare-internal:d1-api:191:19']});
+    expect(d1Diagnostic(new Error('other'))).toBeNull();
+  });
+  it.each([1, 50, 51, 98, 99, 100, 500])('marks %i IDs in one statement, skips foreign and already read mail', async size => {
+    const prepare = vi.spyOn(c.env.db, 'prepare');
+    const selected = ids.slice(0, size);
+    await emailService.read(c, {emailIds:[...selected, '1', true, null, '501.0', -1, [501]]}, 10);
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(sql.prepare('SELECT email_id FROM email WHERE unread=1 ORDER BY email_id').all().map(x=>x.email_id))
+      .toEqual(selected.filter(id => id !== 100));
+    await emailService.read(c, {emailIds:selected}, 10);
+    expect(sql.prepare('SELECT changes() n').get().n).toBe(0);
+  });
+  it('ignores malformed and empty read requests', async () => {
+    const prepare = vi.spyOn(c.env.db, 'prepare');
+    for (const emailIds of [null, [], '1', [true, '1.1', [1], {}, 0]]) await emailService.read(c,{emailIds},10);
+    expect(prepare).not.toHaveBeenCalled();
+  });
+  it('scopes both delete modes and associated stars to owned IDs', async () => {
+    sql.exec('CREATE TABLE star(email_id INTEGER); INSERT INTO star SELECT email_id FROM email');
+    settings.syncDelete = 1;
+    await emailService.delete(c,{emailIds:ids.join(',')},10);
+    expect(sql.prepare('SELECT count(*) n FROM email WHERE is_del=1').get().n).toBe(499);
+    settings.syncDelete = 0;
+    await emailService.delete(c,{emailIds:ids.join(',')},10);
+    for (const table of ['email','star']) {
+      expect(sql.prepare('SELECT email_id FROM '+table+' ORDER BY email_id').all().map(x=>x.email_id)).toEqual([100,501]);
+    }
+  });
+  it('handles large user selections without affecting other users', async () => {
+    sql.exec('CREATE TABLE user(user_id INTEGER PRIMARY KEY, is_del INTEGER,status INTEGER); INSERT INTO user SELECT email_id,1,1 FROM email');
+    await userService.batchRestore(c,{userIds:ids});
+    expect(sql.prepare('SELECT count(*) n FROM user WHERE is_del=0 AND status=0').get().n).toBe(500);
+    expect(sql.prepare('SELECT status FROM user WHERE user_id=501').get().status).toBe(1);
+  });
+  it.each(['INTEGER','TEXT'])('batches attachments atomically and looks up exact keys with %s status', async statusType => {
+    const columns = getTableConfig(attachmentTable).columns.map(col => col.name+' '+(col.name==='status'?statusType:col.getSQLType())+(col.primary?' PRIMARY KEY':''));
+    sql.exec('DROP TABLE attachments; CREATE TABLE attachments ('+columns.join(',')+', UNIQUE(key))');
+    const rows = ids.slice(0,121).map(id=>({key:"attachments/it's-"+id,filename:'test.png',mimeType:'image/png'}));
+    await expect(attService.saveArticleAtt(c,[...rows, {...rows[0]}],10,1,1)).rejects.toThrow(/UNIQUE/);
+    expect(sql.prepare('SELECT count(*) n FROM attachments').get().n).toBe(0);
+    await attService.saveArticleAtt(c, rows,10,1,1);
+    expect(await attService.selectOneByKeys(c,rows.slice(1).map(x=>x.key))).toHaveLength(120);
+  });
+});
 
 describe.skipIf(!DatabaseSync)('Outbound sender identity', () => {
   let render, deliver;
@@ -470,6 +531,36 @@ describe.skipIf(!DatabaseSync)('Atomic login throttling and credential responses
     expect(consume.mock.calls[0].slice(1)).toEqual([factor, '123456']);
     if (enabled) expect(turnstile.mock.calls[0].slice(1)).toEqual(['fixture-challenge', 'login']);
     else expect(turnstile).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['purple', 'purple', null],
+    ['#A13Fc9', 'custom', '#a13fc9'],
+    ['#123456;display:none', 'indigo', null],
+    [null, 'indigo', null],
+  ])('renders only validated initial appearance attributes for %j', async (colorTheme, expected, custom) => {
+    const attributes = {};
+    vi.stubGlobal('HTMLRewriter', class {
+      on(selector, handler) {
+        expect(selector).toBe('html');
+        handler.element({setAttribute: (name, value) => { attributes[name] = value; }});
+        return this;
+      }
+      transform(response) { return response; }
+    });
+    try {
+      values.set(KvConst.SETTING, JSON.stringify({colorTheme, noticeContent:'private'}));
+      values.set(KvConst.LOADING_STYLE, 'wave');
+      const env = {...c.env, assets: {fetch: async () => new Response('<html></html>', {
+        headers: {'Content-Type':'text/html', etag:'original'}
+      })}};
+      const response = await worker.fetch(new Request('https://local.test/login'), env, {});
+      expect(attributes).toEqual({'data-loader':'wave','data-color-theme':expected,
+        ...(custom ? {style:'--xi-custom-primary:' + custom} : {})});
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(response.headers.has('etag')).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it('protects the SPA and API responses and limits cross-origin access to configured clients', async () => {
     const env = {...c.env, CORS_ALLOWED_ORIGINS: 'https://frontend.example',

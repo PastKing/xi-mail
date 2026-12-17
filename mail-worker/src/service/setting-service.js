@@ -8,9 +8,10 @@ import constant from '../const/constant';
 import BizError from '../error/biz-error';
 import {t} from '../i18n/i18n'
 import verifyRecordService from './verify-record-service';
-import { AI_CODE_MODELS, resolveAiModel } from '../const/ai-models';
+import { AI_CODE_MODELS, DEFAULT_AI_MODEL, resolveAiModel } from '../const/ai-models';
 import subWorkerService from './sub-worker-service';
 import { normalizeLoginTemplate } from '../const/login-templates';
+import { normalizeColorTheme } from '../const/color-themes';
 import oauthConfigService from './oauth-config-service';
 import { OAUTH_PROVIDERS } from '../const/oauth-providers';
 import webhookConfig from './resend-webhook-config-service';
@@ -84,7 +85,7 @@ const settingService = {
 
 		if (settingRow.aiModel === undefined || settingRow.aiModel === null) {
 			try {
-				await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN ai_model TEXT NOT NULL DEFAULT '@cf/meta/llama-3.1-8b-instruct-fast';`).run();
+				await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN ai_model TEXT NOT NULL DEFAULT '${DEFAULT_AI_MODEL}';`).run();
 				await this.refresh(c);
 			} catch (e) {}
 			settingRow.aiModel = resolveAiModel('', c.env.ai_model);
@@ -217,7 +218,7 @@ const settingService = {
 		settingRow.hasR2 = !!c.env.r2
 		settingRow.hasAi = !!c.env.ai
 		settingRow.aiModel = resolveAiModel(settingRow.aiModel, c.env.ai_model)
-		settingRow.aiModels = AI_CODE_MODELS
+		settingRow.aiModels = AI_CODE_MODELS.map(({ id, name, tag }) => ({ id, name, tag }))
 
 		let regVerifyOpen = false
 		let addVerifyOpen = false
@@ -325,7 +326,7 @@ const settingService = {
 		delete params.storageType
 		delete params.objectProxyBase
 
-		if (params.aiModel) {
+		if (Object.hasOwn(params, 'aiModel')) {
 			params.aiModel = resolveAiModel(params.aiModel);
 		}
 
@@ -479,7 +480,7 @@ const settingService = {
 			minEmailPrefix: settingRow.minEmailPrefix,
 			regKeyHint: settingRow.regKeyHint || '',
 			regKeyLink: settingRow.regKeyLink || '',
-			colorTheme: settingRow.colorTheme || 'indigo',
+			colorTheme: normalizeColorTheme(settingRow.colorTheme),
 			loginTemplate: normalizeLoginTemplate(settingRow.loginTemplate),
 		};
 	},

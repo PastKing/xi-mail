@@ -6,12 +6,12 @@ import {transferPendingList} from '@/request/account-transfer.js'
 import {hasPerm} from '@/perm/perm.js'
 
 export const mainNav = Object.freeze([
-  { name: 'email', icon: 'mingcute:inbox-line', label: 'inbox', primary: true },
-  { name: 'send', icon: 'mingcute:send-line', label: 'outbox', sendOnly: true, primary: true },
-  { name: 'star', icon: 'mingcute:star-line', label: 'starred', primary: true },
-  { name: 'transfer', icon: 'mingcute:transfer-3-line', label: 'transferPending', badge: 'transfer', perm: 'transfer:query', primary: true },
-  { name: 'session', icon: 'mingcute:device-line', label: 'loginSessions' },
-  { name: 'setting', icon: 'mingcute:settings-3-line', label: 'settings', primary: true },
+  { name: 'email', icon: 'mingcute:inbox-line', label: 'inbox' },
+  { name: 'send', icon: 'mingcute:send-line', label: 'outbox', sendOnly: true },
+  { name: 'star', icon: 'mingcute:star-line', label: 'starred', shortLabel: 'star' },
+  { name: 'transfer', icon: 'mingcute:transfer-3-line', label: 'transferPending', shortLabel: 'navTransfer', badge: 'transfer', perm: 'transfer:query' },
+  { name: 'session', icon: 'mingcute:device-line', label: 'loginSessions', shortLabel: 'navSessions' },
+  { name: 'setting', icon: 'mingcute:settings-3-line', label: 'settings', shortLabel: 'tabSetting' },
 ])
 
 export const adminNav = Object.freeze([

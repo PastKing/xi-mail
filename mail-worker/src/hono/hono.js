@@ -6,6 +6,7 @@ import {localizedError} from '../i18n/api-errors';
 import BizError from '../error/biz-error';
 import { cors } from 'hono/cors';
 import { allowedApiOrigin } from '../security/response-headers';
+import { d1Diagnostic } from '../lib/d1-diagnostic';
 
 app.use('*', cors({
 	origin: (origin, c) => allowedApiOrigin(origin, new URL(c.req.url).origin, c.env?.CORS_ALLOWED_ORIGINS),
@@ -24,7 +25,10 @@ app.onError(async (err, c) => {
 		}
 		console.log(err.message);
 	} else {
-		console.error(err);
+		const diagnostic = d1Diagnostic(err);
+		const readBatchSize = c.get('readBatchSize');
+		if (diagnostic && Number.isSafeInteger(readBatchSize)) diagnostic.readBatchSize = readBatchSize;
+		console.error(diagnostic ?? err);
 	}
 
 	if (['get','put'].some(method => err.message === `Cannot read properties of undefined (reading '${method}')`)) {

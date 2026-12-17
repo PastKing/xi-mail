@@ -1,0 +1,74 @@
+.template-fatfish {
+  --auth-ink: #223266;
+  --auth-muted: #59678c;
+  --auth-line: #d6e3ef;
+  --auth-fill: #f6faff;
+  --auth-focus: #345dc1;
+  --auth-soft: #dcedff;
+  background: #cff4ff;
+  .card-wrapper {
+    background: url('./lagoon.svg') center / cover no-repeat;
+    grid-template-columns: minmax(0, min(46%, 464px)) minmax(0, min(45%, 440px));
+    justify-content: center;
+    column-gap: 4%;
+  }
+  // Crossfade the four poses without moving the sprite across frame boundaries.
+  .fish-panel {
+    grid-area: 2 / 1;
+    width: min(100%, 58vh);
+    aspect-ratio: 1;
+    pointer-events: none;
+    position: relative;
+    isolation: isolate;
+    filter: drop-shadow(0 12px 12px #34538b21);
+    span {
+      position: absolute;
+      inset: 0;
+      background: url('./fatfish.webp') 0 0 / 200% 200% no-repeat;
+      mix-blend-mode: plus-lighter;
+      opacity: 0;
+      @media (prefers-reduced-motion: no-preference) { transition: opacity .22s ease-in-out; }
+    }
+    .fish-wave { opacity: var(--wave, 1); }
+    .fish-look { background-position: 100% 0; opacity: var(--look, 0); }
+    .fish-hide { background-position: 0 100%; opacity: var(--hide, 0); }
+    .fish-rice { background-position: 100% 100%; opacity: var(--rice, 0); }
+  }
+  .card-wrapper:where(:has(.field-email:focus-within)) .fish-panel { --wave: 0; --look: 1; }
+  .card-wrapper:where(:has(.field-password:focus-within, .field-confirm:focus-within)) .fish-panel,
+  .card-wrapper .fish-panel.is-private { --wave: 0; --look: 0; --hide: 1; }
+  .card-wrapper .fish-panel.is-busy { --wave: 0; --look: 0; --hide: 0; --rice: 1; }
+  .auth-card {
+    grid-area: 2 / 2;
+    padding: 30px clamp(24px, 3vw, 38px);
+    background: #fff;
+    box-shadow: 0 16px 48px #105e9821, 0 4px 10px #1865910a;
+    border-radius: 24px;
+  }
+  .card-header { margin-bottom: 20px; }
+  .logo-icon { background: #e2f4ff; color: #1272cc; border-radius: 50%; }
+  .card-heading p { display: none; }
+  .input-main.standalone, .input-group, .primary-btn { border-radius: 12px; }
+  .social-btn { border-radius: 10px; background: white; }
+  .page-footer { grid-column: 2; a { color: #214b72; } }
+}
+@media (max-width: 800px) {
+  .template-fatfish {
+    .card-wrapper {
+      grid-template-columns: minmax(0, min(92%, 425px));
+      grid-template-rows: minmax(14px, 1fr) auto auto minmax(64px, 1fr);
+      background-size: auto 100%;
+      background-color: #e8fbff;
+      background-position: 18% center;
+    }
+    .fish-panel {
+      width: clamp(94px, 18vh, 160px);
+      margin-bottom: 8px;
+    }
+    .auth-card { grid-area: 3 / 1; border-radius: 19px; padding: 19px clamp(14px, 5vw, 26px); }
+    .card-header { margin-bottom: 12px; }
+    .card-heading { margin-bottom: 8px; }
+    .card-heading h2 { font-size: 22px; }
+    .page-footer { grid-area: 4 / 1; }
+  }
+}

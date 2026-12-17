@@ -5,7 +5,6 @@ import emailTextTemplate from '../template/email-text';
 import emailHtmlTemplate from '../template/email-html';
 import domainUtils from "../utils/domain-uitls";
 import {objectProxyBase} from './storage-config-service';
-import {rewriteAttachmentImages} from './attachment-access-service';
 
 const telegramService = {
 
@@ -21,7 +20,7 @@ const telegramService = {
 				const setting = await settingService.query(c);
 				const rows=(await c.env.db.prepare("SELECT key FROM attachments WHERE email_id=? AND user_id=? AND account_id=? AND COALESCE(CAST(status AS TEXT),'0')='0'").bind(emailRow.emailId,emailRow.userId,emailRow.accountId).all()).results;
 				const urls=Object.fromEntries(rows.map(({key})=>[key,new URL(c.req.url).origin+'/api/telegram/attachment/'+token+'?key='+encodeURIComponent(key)]));
-				return emailHtmlTemplate(rewriteAttachmentImages(emailRow.content || '',urls), objectProxyBase(c,setting)||setting.r2Domain)
+				return emailHtmlTemplate(emailRow.content, objectProxyBase(c,setting) || setting.r2Domain, urls)
 			} else {
 				return emailTextTemplate(emailRow.text || '')
 			}
@@ -32,7 +31,7 @@ const telegramService = {
 
 	},
 
-	async sendEmailToBot(c, email) {
+	async sendEmailToBot(c, email, deliveryAccount) {
 
 		const { tgBotToken, tgChatId, customDomain, tgMsgTo, tgMsgFrom, tgMsgText } = await settingService.query(c);
 
@@ -47,7 +46,7 @@ const telegramService = {
 		let viewToken;
 		if (viewOrigin) {
 			try {
-				viewToken = await mailLinkService.issue(c, email);
+				viewToken = await mailLinkService.issue(c, email, deliveryAccount);
 			} catch {
 				console.error('生成 Telegram 邮件查看链接失败');
 			}
@@ -86,10 +85,10 @@ const telegramService = {
 					})
 				});
 				if (!res.ok) {
-					console.error(`转发 Telegram 失败 status: ${res.status} response: ${await res.text()}`);
+					console.error(`转发 Telegram 失败 status: ${res.status}`);
 				}
-			} catch (e) {
-				console.error(`转发 Telegram 失败:`, e.message);
+			} catch {
+				console.error('转发 Telegram 失败');
 			}
 		}));
 

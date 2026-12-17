@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" fill="#182e32">
+  <defs>
+    <pattern id="stripes" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="16"/>
+    </pattern>
+    <pattern id="check" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M0 0h30v30H0zM30 30h30v30H30z"/>
+    </pattern>
+    <g id="rings" fill="none" stroke="#182e32" stroke-width="8">
+      <path d="M4 120A116 116 0 0 1 120 4M20 120A100 100 0 0 1 120 20M36 120A84 84 0 0 1 120 36M52 120A68 68 0 0 1 120 52M68 120A52 52 0 0 1 120 68M84 120A36 36 0 0 1 120 84M100 120A20 20 0 0 1 120 100"/>
+    </g>
+  </defs>
+  <rect width="480" height="480" fill="#f5f3e9"/>
+  <path d="M0 240A240 240 0 0 1 240 0v240" fill="#ef5135"/>
+  <circle cx="180" cy="180" r="60"/>
+  <path d="M240 0h120v120z" fill="#f4b933"/>
+  <path d="M240 0v120h120z" fill="#34837e"/>
+  <use href="#rings" transform="translate(360)"/>
+  <path d="M240 120h240v120H240z"/>
+  <path d="M240 120l120 94 120-94" fill="#fbf7ea"/>
+  <path d="M0 240h120v120H0z" fill="url(#check)"/>
+  <path d="M120 240h120v120H120z" fill="#f7be36"/>
+  <path d="M120 240h120v120a120 120 0 0 1-120-120" fill="#33857d"/>
+  <circle cx="360" cy="360" r="120" fill="#ef5135"/>
+  <path d="M240 360h240a120 120 0 0 1-240 0" fill="url(#stripes)"/>
+  <circle cx="360" cy="360" r="48" fill="#f5f3e9"/>
+  <circle cx="360" cy="360" r="25"/>
+  <path d="M0 480a120 120 0 0 1 240 0" fill="#182e32"/>
+  <path d="M0 360h120v120A120 120 0 0 1 0 360" fill="#f4b933"/>
+</svg>

@@ -24,7 +24,8 @@
         <Icon icon="mingcute:notification-line" width="18" height="18" />
       </button>
 
-      <el-dropdown ref="userinfoRef" @visible-change="e => userInfoShow = e" popper-class="detail-dropdown">
+      <el-dropdown ref="userinfoRef" @visible-change="e => userInfoShow = e" popper-class="detail-dropdown"
+                   placement="bottom-end" :popper-options="rightEdgePopper" max-height="calc(100dvh - 80px)">
         <button type="button" class="avatar-btn" :aria-label="$t('accountMenu')" @click="userInfoHide">
           <div class="avatar-circle">
             <UserAvatar :seed="avatarSeed" :size="32" />
@@ -89,6 +90,7 @@ import router from "@/router";
 import hanburger from '@/components/hamburger/index.vue'
 import {logout} from "@/request/login.js";
 import {Icon} from "@iconify/vue";
+import {rightEdgePopper} from '@/config/toolbar-popper.js'
 import {useUiStore} from "@/store/ui.js";
 import {useUserStore} from "@/store/user.js";
 import {useEmailStore} from '@/store/email.js';

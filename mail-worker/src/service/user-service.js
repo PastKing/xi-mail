@@ -1,3 +1,4 @@
+import { inList } from '../lib/d1-list';
 import BizError from '../error/biz-error';
 import accountService from './account-service';
 import accountEntity from '../entity/account';
@@ -206,7 +207,7 @@ const userService = {
 		for (const userId of userIds) await sessionService.revokeAll(c, userId);
 		await accountService.physicsDeleteByUserIds(c, userIds);
 		await oauthService.deleteByUserIds(c, userIds);
-		await orm(c).delete(user).where(inArray(user.userId, userIds)).run();
+		await orm(c).delete(user).where(inList(user.userId, userIds)).run();
 	},
 
 	async list(c, params) {
@@ -379,13 +380,13 @@ const userService = {
 		if (status === userConst.status.BAN) {
 			for (const uid of ids) await sessionService.revokeAll(c, uid);
 		}
-		await orm(c).update(user).set({ status }).where(inArray(user.userId, ids)).run();
+		await orm(c).update(user).set({ status }).where(inList(user.userId, ids)).run();
 	},
 
 	async batchRestore(c, params) {
 		const { userIds } = params;
 		const ids = (typeof userIds === 'string' ? userIds.split(',') : userIds).map(Number);
-		await orm(c).update(user).set({ isDel: isDel.NORMAL, status: 0 }).where(inArray(user.userId, ids)).run();
+		await orm(c).update(user).set({ isDel: isDel.NORMAL, status: 0 }).where(inList(user.userId, ids)).run();
 	},
 
 	async setType(c, params) {
@@ -461,7 +462,7 @@ const userService = {
 	async resetDaySendCount(c) {
 		const roleList = await roleService.selectByIdsAndSendType(c, 'email:send', roleConst.sendType.DAY);
 		const roleIds = roleList.map(action => action.roleId);
-		await orm(c).update(user).set({ sendCount: 0 }).where(inArray(user.type, roleIds)).run();
+		await orm(c).update(user).set({ sendCount: 0 }).where(inList(user.type, roleIds)).run();
 	},
 
 	async resetSendCount(c, params) {

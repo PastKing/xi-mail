@@ -31,7 +31,7 @@
         </el-table-column>
         <el-table-column v-if="canManageRoles" :label="$t('tabSetting')" width="90">
           <template #default="props">
-            <el-dropdown trigger="click">
+            <el-dropdown trigger="click" placement="bottom-end" :popper-options="rightEdgePopper">
               <el-button size="small" type="primary">{{ $t('action') }}</el-button>
               <template #dropdown>
                 <RoleMenu :role="props.row" v-on="roleActions" />
@@ -59,7 +59,7 @@
             </div>
           </div>
           <div v-if="canManageRoles" class="role-card-actions">
-            <el-dropdown trigger="click">
+            <el-dropdown trigger="click" placement="bottom-end" :popper-options="rightEdgePopper">
               <el-button size="small" type="primary">{{ $t('action') }}</el-button>
               <template #dropdown>
                 <RoleMenu :role="row" v-on="roleActions" />
@@ -72,7 +72,7 @@
     </el-scrollbar>
     <el-dropdown v-if="canManageRoles" ref="contextMenu" virtual-triggering :virtual-ref="menuAnchor"
                  trigger="contextmenu" placement="bottom-start" :show-arrow="false"
-                 :popper-options="{ modifiers: [{name:'offset', options:{offset:[0,0]}}] }"
+                 :popper-options="contextMenuOptions"
                  @visible-change="menuVisible = $event">
       <template #dropdown>
         <RoleMenu v-if="menuRole" :role="menuRole" contextual v-on="roleActions" />
@@ -82,7 +82,9 @@
       <template #header>
         <span style="font-size: 18px">{{ dialogType.title }}</span>
         <el-popover
-            width="340"
+            width="min(340px, calc(100vw - 20px))"
+            :popper-options="rightEdgePopper"
+            :popper-style="{ maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto' }"
             :title="t('featDesc')"
             placement="bottom"
         >
@@ -198,6 +200,7 @@ import {defineOptions, nextTick, reactive, ref, computed} from "vue";
 import {roleAdd, roleDelete, rolePermTree, roleRoleList, roleSet, roleSetDef} from "@/request/role.js";
 import loading from '@/components/loading/index.vue';
 import RoleMenu from './RoleMenu.vue';
+import { rightEdgePopper } from '@/config/toolbar-popper.js';
 import {hasPerm} from '@/perm/perm.js';
 import {useRoleStore} from "@/store/role.js";
 import {useUserStore} from "@/store/user.js";
@@ -223,6 +226,14 @@ const menuRole = ref(null)
 const menuVisible = ref(false)
 const menuPosition = ref(new DOMRect())
 const menuAnchor = { getBoundingClientRect: () => menuPosition.value }
+const contextMenuOptions = {
+  strategy: 'fixed',
+  modifiers: [
+    {name: 'offset', options: {offset: [0, 0]}},
+    {name: 'preventOverflow', options: {padding: 8, altAxis: true}},
+    {name: 'flip', options: {padding: 8, fallbackPlacements: ['bottom-end', 'top-start', 'top-end']}},
+  ],
+}
 
 function roleRowClass({row}) {
   return menuVisible.value && row.roleId === menuRole.value?.roleId ? 'role-menu-active' : ''
@@ -494,12 +505,15 @@ window.onresize = () => {
 .role-domain-policy > p { margin:7px 0 10px; color:var(--el-text-color-secondary); font-size:12px; line-height:1.6; }
 
 .perm-box {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow: hidden;
   width: 100%;
 
   .perm-scrollbar {
-    height: 100%;
+    flex: 1;
+    min-height: 0;
   }
 }
 
@@ -605,6 +619,7 @@ window.onresize = () => {
 }
 
 .header-actions {
+  flex-shrink: 0;
   padding: 10px 16px;
   display: flex;
   align-items: center;

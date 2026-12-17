@@ -1,4 +1,5 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { inList } from '../lib/d1-list';
+import { and, eq } from 'drizzle-orm';
 import orm from '../entity/orm';
 import { oauthBinding } from '../entity/oauth-binding';
 import { oauth } from '../entity/oauth';
@@ -31,7 +32,7 @@ const oauthBindingService = {
     await this.ensure(c);
     return orm(c).select({ userId: oauthBinding.userId, provider: oauthBinding.provider,
       displayName: oauthBinding.displayName, createTime: oauthBinding.createTime })
-      .from(oauthBinding).where(inArray(oauthBinding.userId, ids)).all();
+      .from(oauthBinding).where(inList(oauthBinding.userId, ids)).all();
   },
   async findIdentity(c, provider, identity) {
     await this.ensure(c);
@@ -56,7 +57,7 @@ const oauthBindingService = {
   },
   async deleteByUserIds(c, ids) {
     await this.ensure(c);
-    await orm(c).delete(oauthBinding).where(inArray(oauthBinding.userId, ids)).run();
+    await orm(c).delete(oauthBinding).where(inList(oauthBinding.userId, ids)).run();
   },
 };
 export default oauthBindingService;
