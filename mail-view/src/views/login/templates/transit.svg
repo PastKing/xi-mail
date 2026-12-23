@@ -25,11 +25,15 @@
       </g>
     </g>
   </g>
-  <path d="M91 199C-48 165 138 29 198 101S305 268 408 115" stroke-dasharray="6 7" stroke-width="3"/>
+  <path class="flight-path" d="M91 199C-48 165 138 29 198 101S305 268 408 115" stroke-dasharray="6 7" stroke-width="3"/>
+  <g class="aircraft">
   <path d="M346 103l42-12-36-34 10-4 50 30 40-10q22 2 2 10l-40 13-29 44-10 2 12-39-36 7-10 12-7 2 2-19-14-13 7-3z" fill="#22564e" stroke-width="2" transform="rotate(-12 400 86)"/>
+  </g>
   <g transform="translate(107 208) rotate(19)" stroke="#aa563a" opacity=".94">
+    <g class="arrival-stamp">
     <use href="#stamp"/>
     <path d="M59-19q20-14 42-1t43-1M61-6q20-14 42-1t43-1M61 7q20-14 42-1t43-1M59 20q20-14 42-1t43-1" stroke-width="3"/>
+    </g>
   </g>
   <g transform="translate(365 212) rotate(-16)" stroke="#9b783c" stroke-width="2" opacity=".85">
     <rect x="-55" y="-40" width="110" height="80" rx="10"/>

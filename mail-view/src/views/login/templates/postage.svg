@@ -8,7 +8,9 @@
     <path d="M6 43l30 10 14-13v18H6" fill="#183e58"/>
   </g>
   <g stroke="#703e31" stroke-width="1.5" opacity=".7" transform="rotate(-17 42 37)">
+    <g class="postmark">
     <circle cx="48" cy="37" r="21"/><circle cx="48" cy="37" r="17"/>
     <path d="M1 32q7-6 13-1t13 0M1 39q7-6 13-1t13 0M1 46q7-6 13-1t13 0M39 31h18v12H39zM39 31l9 7 9-7"/>
+    </g>
   </g>
 </svg>

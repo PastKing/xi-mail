@@ -1,6 +1,6 @@
 import {afterEach,beforeEach,describe,expect,it} from 'vitest';
 import {DatabaseSync} from 'node:sqlite';
-import {listFolders,updateFolders,folderAccounts} from '../../src/service/account-folder-service';
+import {listFolders,updateFolders,folderAccounts,folderCandidates} from '../../src/service/account-folder-service';
 
 let db,adapter;
 beforeEach(()=>{
@@ -16,7 +16,9 @@ beforeEach(()=>{
 				bind:(...values)=>adapter.prepare(sql,values),
 				first:async()=>db.prepare(sql).get(...(args[0]||[])),
 				all:async()=>({results:db.prepare(sql).all(...(args[0]||[]))}),
-				run:async()=>({meta:{changes:Number(db.prepare(sql).run(...(args[0]||[])).changes)}}),
+				run:async()=>db.prepare(sql).columns().length
+					? {results:db.prepare(sql).all(...(args[0]||[]))}
+					: {meta:{changes:Number(db.prepare(sql).run(...(args[0]||[])).changes)}},
 			};
 		},
 		batch:async statements=>Promise.all(statements.map(statement=>statement.run())),
@@ -25,6 +27,44 @@ beforeEach(()=>{
 afterEach(()=>db.close());
 
 describe('personal mailbox folders',()=>{
+	it('pages the picker across the whole selected folder, excluding foreign and deleted mailboxes',async()=>{
+		await updateFolders(adapter,10,{action:'create',name:'A'});
+		await updateFolders(adapter,10,{action:'move',accountId:1,folderId:1});
+		db.exec("INSERT INTO account(account_id,user_id,is_del) VALUES(4,10,1)");
+		const pick=(folderId,after=0)=>folderCandidates(adapter,10,{folderId,after});
+		expect((await pick(0)).rows.map(r=>r.accountId)).toEqual([2]);
+		expect((await pick(1)).rows.map(r=>r.accountId)).toEqual([1]);
+		expect((await pick(-1)).rows.map(r=>r.accountId)).toEqual([1,2]);
+		for(let n=5;n<=505;n++) db.prepare('INSERT INTO account(account_id,user_id) VALUES(?,10)').run(n);
+		const page=await pick(-1);
+		expect(page.rows).toHaveLength(500);
+		expect(page.next).toBe(502);
+		expect((await pick(-1,page.next)).rows.map(r=>r.accountId)).toEqual([503,504,505]);
+	});
+	it('moves a whole selection in order, preserving existing positions and supporting more than 100 mailboxes',async()=>{
+		await updateFolders(adapter,10,{action:'create',name:'批量'});
+		const [{folderId}]=await listFolders(adapter,10);
+		const ids=Array.from({length:150},(_,i)=>i+4);
+		for(const n of ids) db.prepare('INSERT INTO account(account_id,user_id) VALUES(?,10)').run(n);
+		await updateFolders(adapter,10,{action:'move',accountId:2,folderId});
+		await updateFolders(adapter,10,{action:'moveMany',accountIds:[1,2,...ids],folderId});
+		const order=()=>db.prepare('SELECT account_id FROM account_folder_member ORDER BY position').all().map(r=>r.account_id);
+		expect(order()).toEqual([2,1,...ids]);
+		await updateFolders(adapter,10,{action:'moveMany',accountIds:[1,...ids],folderId:0});
+		expect(order()).toEqual([2]);
+	});
+	it('rejects mixed ownership, deleted mailboxes and foreign folders without partial moves',async()=>{
+		await updateFolders(adapter,10,{action:'create',name:'A'});
+		await updateFolders(adapter,20,{action:'create',name:'B'});
+		const move=(accountIds,folderId)=>updateFolders(adapter,10,{action:'moveMany',accountIds,folderId});
+		await move([1],1);
+		db.exec('UPDATE account SET is_del=1 WHERE account_id=2');
+		for(const ids of [[1,2],[1,3],[1,999],[1,1],[],[0],['1']]){
+			for(const folder of [0,1]) await expect(move(ids,folder)).rejects.toThrow();
+		}
+		await expect(move([1],2)).rejects.toThrow();
+		expect((await folderAccounts(adapter,10,{folderId:1})).map(a=>a.accountId)).toEqual([1]);
+	});
 	it('creates its schema on first use and isolates folders by user',async()=>{
 		expect(await listFolders(adapter,10)).toEqual([]);
 		await updateFolders(adapter,10,{action:'create',name:'工作'});

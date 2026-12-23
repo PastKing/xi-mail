@@ -1,7 +1,9 @@
 /* Template 02: Quiet editorial
    Borderless, left-aligned and typographic. Deliberately avoids a card. */
 .template-minimal {
-  align-items: center;
+  height: 100dvh;
+  align-items: flex-start;
+  overflow-y: auto;
   justify-content: center;
   background: #fbfbf9;
 
@@ -12,13 +14,17 @@
   .card-wrapper {
     width: 100%;
     min-width: 0;
-    min-height: 100vh;
+    min-height: 100%;
+    max-height: none;
+    overflow: visible;
     align-items: center;
     justify-content: center;
     padding: 84px 24px 28px;
+    :deep(.language-trigger.is-floating) { position: absolute; }
   }
 
   .auth-card {
+    min-width: 0;
     max-width: 430px;
     padding: 0;
     background: transparent;
@@ -83,8 +89,7 @@
 
     label {
       color: #3c403e;
-      font-size: 11px;
-      letter-spacing: .06em;
+      font-size: 15px;
     }
   }
 
@@ -101,10 +106,8 @@
     }
   }
 
-  .input-main input {
-    height: 48px;
-    font-size: 15px;
-  }
+  .input-main input { height: 48px; }
+  .input-main input, .input-suffix { font-size: 15px; }
 
   .input-icon {
     padding-left: 15px;
@@ -184,8 +187,8 @@
 .template-minimal::before {
   content: '';
   position: absolute;
-  width: min(55vw, 720px);
-  height: min(55vw, 720px);
+  width: min(55vw, 720px, 100dvh);
+  aspect-ratio: 1;
   left: 50%;
   top: 50%;
   border: 1px solid rgba(20,24,24,.035);
@@ -246,7 +249,7 @@
       width: 100%;
       min-width: 0;
       align-items: center;
-      padding: 76px 24px 14px;
+      padding: 68px 20px 12px;
     }
   }
 
@@ -254,5 +257,28 @@
     top: 29px;
     left: 20px;
     right: auto;
+  }
+}
+
+@media (max-height: 800px) {
+  .template-minimal {
+    .card-wrapper { padding-block: 56px 12px; }
+    .minimal-masthead { top: 16px; }
+    .card-heading, .tab-bar { margin-bottom: 14px; }
+    .card-heading h2 { font-size: 28px; margin-bottom: 4px; }
+    .field { gap: 4px; }
+    .fields { row-gap: 10px; }
+    .input-main input { height: 42px; }
+    .page-footer { margin-top: 18px; }
+    .card-wrapper :deep(.language-trigger.is-floating) { bottom: 7px; }
+  }
+}
+@media (max-height: 680px) {
+  .template-minimal {
+    .card-heading p { display: none; }
+    .card-heading, .tab-bar { margin-bottom: 10px; }
+    .tab { padding-block: 6px; }
+    .primary-btn { height: 40px; }
+    .input-main input { height: 38px; }
   }
 }

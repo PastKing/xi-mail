@@ -46,7 +46,7 @@
     <path fill="#c6422c" d="M299 193q-43 4-43 44v70h91v-70q-1-42-48-44"/>
     <path fill="url(#dots)" d="M299 202q-33 6-33 42v53h70v-57q-4-36-37-38"/>
     <path d="M276 239h50v9h-50z"/>
-    <path fill="#c6422c" d="M211 245v-96h54v31h-45v65z"/>
+    <path class="mail-flag" fill="#c6422c" d="M211 245v-96h54v31h-45v65z"/>
     <circle cx="215" cy="247" r="10" fill="#f7f3e8"/>
     <path d="M153 306h211v11H153zM193 317h36v168h-36z"/>
     <path fill="#f7f3e8" d="M194 317h14v168h-14z"/>
@@ -55,7 +55,9 @@
   <path fill="none" stroke="#2c3028" stroke-width="2" stroke-dasharray="5 5" d="M39 170C-6 52 176 27 159 73S61 19 234 2"/>
   <use href="#letter" transform="translate(65 62) rotate(-18) scale(.95)"/>
   <use href="#letter" transform="translate(203 26) rotate(15) scale(.63)"/>
-  <use href="#letter" transform="translate(453 154) rotate(-23) scale(.62)"/>
+  <g transform="translate(481 158)">
+    <g class="flying-letter"><use href="#letter" transform="rotate(-23) scale(.62) translate(-39 -24)"/></g>
+  </g>
   <path d="M315 75q16-1 24 8 9-14 29-16-19 7-28 25-10-12-25-17M396 99q9-2 16 4 5-8 19-9-12 4-19 15-6-8-16-10"/>
   <g stroke="#2c3028" stroke-width="2" fill="none">
     <path d="M174 470l-18-26 8 26-23-12 26 26m-41-96-29-34 19 45-24-9m366-20 14-32-22 23 2-22-14 36"/>

@@ -1,0 +1,50 @@
+.scene-art {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  :deep(svg) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    pointer-events: none;
+  }
+}
+
+.editorial-print :deep(.mail-flag) { transform-origin: 215px 247px; }
+.passport-art :deep(.aircraft) { transform-origin: 400px 86px; }
+.letter-postage :deep(.postmark) { transform-origin: 48px 37px; }
+.grid-print {
+  :deep(.eye) { transform-origin: 360px 360px; }
+  :deep(.pinwheel) { transform-origin: 300px 60px; }
+  :deep(.quarter) { transform-origin: 240px 240px; }
+}
+.is-revealing {
+  .grid-print :deep(.eye) { scale: 1 .08; }
+}
+
+.verse-petals {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  i {
+    position: absolute;
+    opacity: 0;
+    width: 14px;
+    height: 9px;
+    border-radius: 100% 0 85% 12%;
+    background: linear-gradient(145deg, #fffce5 30%, #ffb2b3 75%);
+    clip-path: polygon(0 0, 75% 0, 78% 28%, 100% 0, 100% 100%, 0 100%);
+  }
+}
+.verse-greeting { position: relative; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .grid-print :deep(.eye) { transition: scale .22s; }
+  .grid-print :deep(.pupil) { transition: translate .13s ease-out; }
+}

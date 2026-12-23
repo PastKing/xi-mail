@@ -13,18 +13,22 @@
   <rect width="480" height="480" fill="#f5f3e9"/>
   <path d="M0 240A240 240 0 0 1 240 0v240" fill="#ef5135"/>
   <circle cx="180" cy="180" r="60"/>
-  <path d="M240 0h120v120z" fill="#f4b933"/>
-  <path d="M240 0v120h120z" fill="#34837e"/>
+  <g class="pinwheel">
+    <path d="M240 0h120v120z" fill="#f4b933"/>
+    <path d="M240 0v120h120z" fill="#34837e"/>
+  </g>
   <use href="#rings" transform="translate(360)"/>
   <path d="M240 120h240v120H240z"/>
   <path d="M240 120l120 94 120-94" fill="#fbf7ea"/>
   <path d="M0 240h120v120H0z" fill="url(#check)"/>
   <path d="M120 240h120v120H120z" fill="#f7be36"/>
-  <path d="M120 240h120v120a120 120 0 0 1-120-120" fill="#33857d"/>
+  <path class="quarter" d="M120 240h120v120a120 120 0 0 1-120-120" fill="#33857d"/>
   <circle cx="360" cy="360" r="120" fill="#ef5135"/>
   <path d="M240 360h240a120 120 0 0 1-240 0" fill="url(#stripes)"/>
-  <circle cx="360" cy="360" r="48" fill="#f5f3e9"/>
-  <circle cx="360" cy="360" r="25"/>
+  <g class="eye">
+    <circle cx="360" cy="360" r="48" fill="#f5f3e9"/>
+    <circle class="pupil" cx="360" cy="360" r="25"/>
+  </g>
   <path d="M0 480a120 120 0 0 1 240 0" fill="#182e32"/>
   <path d="M0 360h120v120A120 120 0 0 1 0 360" fill="#f4b933"/>
 </svg>

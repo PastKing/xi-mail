@@ -25,12 +25,6 @@
         <el-tooltip v-if="selectedSenderDomains.length && hasPerm('setting:set')" :content="$t('blockSelectedSenderDomainsAction',{count:selectedSenderDomains.length})" placement="top" :trigger-keys="[]">
           <button type="button" class="xi-icon-button selection-action" :aria-label="$t('blockSelectedSenderDomainsAction',{count:selectedSenderDomains.length})" @click="emit('block-selected-sender-domains', selectedSenderDomains)"><Icon icon="mingcute:shield-line" width="18" height="18" /></button>
         </el-tooltip>
-        <el-tooltip v-if="props.type === 'all-email' && selectedSenderAddresses.length" :content="$t('copySelectedSenders',{count:selectedSenderAddresses.length})" placement="top" :trigger-keys="[]">
-          <button type="button" class="xi-icon-button selection-action" :aria-label="$t('copySelectedSenders',{count:selectedSenderAddresses.length})" @click="copyAddressList(selectedSenderAddresses)"><Icon icon="mingcute:copy-2-line" width="18" height="18" /></button>
-        </el-tooltip>
-        <el-tooltip v-if="props.type === 'all-email' && selectedRecipientAddresses.length" :content="$t('copySelectedRecipients',{count:selectedRecipientAddresses.length})" placement="top" :trigger-keys="[]">
-          <button type="button" class="xi-icon-button selection-action" :aria-label="$t('copySelectedRecipients',{count:selectedRecipientAddresses.length})" @click="copyAddressList(selectedRecipientAddresses)"><Icon icon="mingcute:inbox-line" width="18" height="18" /></button>
-        </el-tooltip>
         <el-dropdown v-if="props.type === 'all-email'" class="mail-overflow" trigger="click" placement="bottom-end">
           <button type="button" class="xi-icon-button" :aria-label="$t('moreNavigation')"><Icon icon="mingcute:more-1-line" width="18" height="18" /></button>
           <template #dropdown><el-dropdown-menu>
@@ -38,8 +32,6 @@
             <el-dropdown-item v-if="getSelectedMailsIds().length > 0 && hasPerm('email:delete')" @click="handleDelete"><Icon icon="mingcute:delete-2-line" width="18" height="18" />{{ $t('delete') }}</el-dropdown-item>
             <el-dropdown-item v-if="getSelectedMailsIds().length > 0 && showUnread && hasPerm('email:delete')" :disabled="reading" @click="handleRead"><Icon icon="mingcute:mail-open-line" width="18" height="18" />{{ $t('markAsRead') }}</el-dropdown-item>
             <el-dropdown-item v-if="selectedSenderDomains.length && hasPerm('setting:set')" @click="emit('block-selected-sender-domains', selectedSenderDomains)"><Icon icon="mingcute:shield-line" width="18" height="18" />{{ $t('blockSelectedSenderDomainsAction',{count:selectedSenderDomains.length}) }}</el-dropdown-item>
-            <el-dropdown-item v-if="selectedSenderAddresses.length" @click="copyAddressList(selectedSenderAddresses)"><Icon icon="mingcute:copy-2-line" width="18" height="18" />{{ $t('copySelectedSenders',{count:selectedSenderAddresses.length}) }}</el-dropdown-item>
-            <el-dropdown-item v-if="selectedRecipientAddresses.length" @click="copyAddressList(selectedRecipientAddresses)"><Icon icon="mingcute:inbox-line" width="18" height="18" />{{ $t('copySelectedRecipients',{count:selectedRecipientAddresses.length}) }}</el-dropdown-item>
           </el-dropdown-menu></template>
         </el-dropdown>
         </div>
@@ -133,7 +125,7 @@
                       </span>
                       <span class="address-text" :title="item.sendEmail">{{ item.sendEmail }}</span>
                       <el-tooltip v-if="props.type === 'all-email'" :content="$t('copySenderAddress')" placement="top" :trigger-keys="[]">
-                        <button type="button" class="copy-address xi-icon-button" :aria-label="$t('copySenderAddress') + ' ' + item.sendEmail" @pointerdown.stop @click.stop="copyAddressList([item.sendEmail])">
+                        <button type="button" class="copy-address xi-icon-button" :aria-label="$t('copySenderAddress') + ' ' + item.sendEmail" @pointerdown.stop @click.stop="copyAddress(item.sendEmail)">
                           <Icon icon="mingcute:copy-2-line" width="14" height="14" />
                         </button>
                       </el-tooltip>
@@ -144,7 +136,7 @@
                       </span>
                       <span class="address-text" :title="item.toEmail">{{ item.toEmail }}</span>
                       <el-tooltip v-if="props.type === 'all-email'" :content="$t('copyRecipientAddress')" placement="top" :trigger-keys="[]">
-                        <button type="button" class="copy-address xi-icon-button" :aria-label="$t('copyRecipientAddress') + ' ' + item.toEmail" @pointerdown.stop @click.stop="copyAddressList([item.toEmail])">
+                        <button type="button" class="copy-address xi-icon-button" :aria-label="$t('copyRecipientAddress') + ' ' + item.toEmail" @pointerdown.stop @click.stop="copyAddress(item.toEmail)">
                           <Icon icon="mingcute:copy-2-line" width="14" height="14" />
                         </button>
                       </el-tooltip>
@@ -237,6 +229,16 @@
                 <span>{{t('star')}}</span>
               </div>
             </template>
+          </el-dropdown-item>
+          <el-dropdown-item v-if="props.type === 'all-email' && rightClickEmail.canCreateMailbox && hasPerm('all-email:query')"
+                            @click="emit('create-mailbox', rightClickEmail)">
+            <div class="right-dropdown-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M13 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2v5M3 6l8.5 6L20 6M18 14v7m-3.5-3.5h7"/>
+              </svg>
+              <span>{{ t('createRecipientMailbox') }}</span>
+            </div>
           </el-dropdown-item>
           <el-dropdown-item v-if="props.type === 'all-email'" @click="handleSearch('user', rightClickEmail.userEmail)">
             <template #default>
@@ -351,7 +353,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['jump', 'refresh-before', 'delete-draft', 'right-search','block-sender-domain','block-selected-sender-domains'])
+const emit = defineEmits(['jump', 'refresh-before', 'delete-draft', 'right-search','block-sender-domain','block-selected-sender-domains','create-mailbox'])
 const {t} = useI18n()
 const settingStore = useSettingStore()
 const uiStore = useUiStore();
@@ -388,8 +390,6 @@ const selectedSenderDomains = computed(() => {
     .map(item => item.sendEmail.trim().slice(item.sendEmail.lastIndexOf('@') + 1).toLowerCase())
     .filter(Boolean))];
 });
-const selectedSenderAddresses = computed(() => [...new Set(emailList.filter(item=>item.checked&&item.sendEmail).map(item=>String(item.sendEmail).trim()).filter(Boolean))]);
-const selectedRecipientAddresses = computed(() => [...new Set(emailList.filter(item=>item.checked&&item.toEmail).map(item=>String(item.toEmail).trim()).filter(Boolean))]);
 const dragSelection = reactive({active:false});
 let dragCandidate = null;
 let suppressRowClickUntil = 0;
@@ -786,15 +786,15 @@ function handleSearch(type, value) {
   emit('right-search', type, value);
 }
 async function copySenderAddress(){
-  await copyAddressList([rightClickEmail.value.sendEmail]);
+  await copyAddress(rightClickEmail.value.sendEmail);
 }
 async function copyRecipientAddress(){
-  await copyAddressList([rightClickEmail.value.toEmail]);
+  await copyAddress(rightClickEmail.value.toEmail);
 }
-async function copyAddressList(addresses){
-  const values=[...new Set((addresses||[]).map(value=>String(value||'').trim()).filter(Boolean))];
-  if(!values.length)return;
-  try{await navigator.clipboard.writeText(values.join('\n'));ElMessage({message:t('copySuccessMsg'),type:'success',plain:true});}
+async function copyAddress(address){
+  const value=String(address || '').trim();
+  if(!value)return;
+  try{await navigator.clipboard.writeText(value);ElMessage({message:t('copySuccessMsg'),type:'success',plain:true});}
   catch{ElMessage({message:t('copyFailMsg'),type:'error',plain:true});}
 }
 

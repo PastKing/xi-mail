@@ -36,12 +36,6 @@
     color: #174647;
     background: repeating-radial-gradient(ellipse at 50% 87%, #1f645811 0 1px, transparent 1px 5px), #e4ead8;
     box-shadow: inset -22px 0 20px -17px #4c54455e, inset 0 0 0 8px #ffffff50;
-    &::before {
-      content: '';
-      position: absolute;
-      inset: 188px 3% 54px;
-      background: url('./transit.svg') center / contain no-repeat;
-    }
     h1 {
       margin: 16px 26px;
       font: bold clamp(25px,3vw,38px)/1.1 Georgia, 'Songti SC', SimSun, serif;
@@ -54,6 +48,12 @@
       right: 0; top: 8px; bottom: 8px;
       border-right: 2px dashed #606e5b66;
     }
+  }
+  .passport-art {
+    grid-area: 2 / 1;
+    align-self: stretch;
+    width: 94%;
+    margin-block: 188px 54px;
   }
   .passport-emblem {
     display: grid;
@@ -95,6 +95,13 @@
   .template-passport {
     .card-wrapper { grid-template-columns: minmax(0, min(93%, 460px)); }
     .passport-cover, .card-wrapper::before { display: none; }
+    .passport-art {
+      z-index: 1;
+      place-self: start end;
+      width: 23%;
+      height: 58px;
+      margin: 6px 18px 0 0;
+    }
     .auth-card {
       grid-area: 2 / 1;
       padding: 20px clamp(16px, 5vw, 26px);
@@ -108,14 +115,6 @@
       margin: 0 0 14px;
       padding: 0 26% 12px 0;
       border-bottom: 1px dashed #9ca797;
-      &::after {
-        content: '';
-        position: absolute;
-        inset: 6px 18px auto auto;
-        width: 23%;
-        height: 58px;
-        background: url('./transit.svg') center / contain no-repeat;
-      }
     }
     .logo-icon { border-radius: 50%; color: #f6f1db; }
     .card-heading h2 { font-size: 23px; }

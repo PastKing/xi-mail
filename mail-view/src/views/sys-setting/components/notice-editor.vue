@@ -2,7 +2,7 @@
   <div class="notice-editor">
     <div class="ne-toolbar">
       <el-tooltip v-for="tool in tools" :key="tool.key" :content="tool.label" placement="top" :show-after="300">
-        <button type="button" class="ne-tool" @click="tool.run">
+        <button type="button" class="ne-tool" :aria-label="tool.label" @click="tool.run">
           <Icon :icon="tool.icon" width="16" height="16" />
         </button>
       </el-tooltip>
@@ -45,6 +45,8 @@
           :model-value="modelValue"
           @update:model-value="val => emit('update:modelValue', val)"
           type="textarea"
+          :maxlength="maxlength"
+          :aria-label="$t('noticeContentDesc')"
           class="ne-input"
           resize="none"
           :placeholder="$t('noticeContentDesc')"
@@ -62,10 +64,13 @@
 import { computed, nextTick, ref } from 'vue'
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { renderNotice } from '@/utils/notice.js'
 
-const props = defineProps({ modelValue: { type: String, default: '' } })
+const props = defineProps({
+  modelValue: { type: String, default: '' },
+  maxlength: { type: Number, default: 65536 }
+})
 const emit = defineEmits(['update:modelValue'])
 const { t, locale } = useI18n()
 
@@ -115,6 +120,7 @@ function textarea() {
 }
 
 function update(value, cursorStart, cursorEnd = cursorStart) {
+  if (value.length > props.maxlength) return ElMessage.warning(t('noticeContentLimit',{limit:props.maxlength}))
   emit('update:modelValue', value)
   nextTick(() => {
     const el = textarea()
@@ -275,12 +281,11 @@ async function applyTemplate(key) {
 
 .ne-panes {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  height: 420px;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  height: clamp(190px,36dvh,345px);
 
   @media (max-width: 768px) {
-    grid-template-columns: 1fr;
-    height: auto;
+    grid-template-columns: minmax(0,1fr);
   }
 }
 
@@ -289,14 +294,14 @@ async function applyTemplate(key) {
 
   :deep(.el-textarea__inner) {
     height: 100% !important;
-    min-height: 240px !important;
+    min-height: 145px !important;
     border: 0;
     border-radius: 0;
     box-shadow: none;
     padding: 12px 14px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 14px;
-    line-height: 1.7;
+    line-height: 1.5;
   }
 }
 
@@ -307,9 +312,7 @@ async function applyTemplate(key) {
   min-width: 0;
 
   @media (max-width: 768px) {
-    border-left: 0;
-    border-top: 1px solid var(--el-border-color-lighter);
-    max-height: 320px;
+    display:none;
   }
 
   .ne-preview-label {
@@ -318,9 +321,6 @@ async function applyTemplate(key) {
     margin-bottom: 8px;
   }
 
-  .notice-body {
-    max-height: none;
-  }
 }
 
 .ne-empty {

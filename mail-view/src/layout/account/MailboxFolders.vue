@@ -23,7 +23,10 @@
         </el-dropdown-menu>
       </template>
     </el-dropdown>
+    <button type="button" class="batch-entry" @click="batchOpen=true">{{ $t('folderBatch') }}</button>
   </div>
+  <BatchFolderDialog v-if="batchOpen" :folder-id="modelValue" :folders="folders" :keyword="keyword"
+                     @close="batchOpen=false" @created="reload" @moved="onBatchMoved" />
   <el-dialog v-model="manage" append-to-body :title="$t('mailboxFolders')" width="min(420px, calc(100vw - 32px))" @closed="resetForm">
     <form class="folder-form" @submit.prevent="saveName">
       <el-input ref="nameInput" v-model="name" maxlength="48" :placeholder="$t('mailboxFolderName')" :aria-label="$t('mailboxFolderName')" />
@@ -49,11 +52,16 @@ import { ref, computed, onMounted, nextTick } from 'vue';
 import { Icon } from '@iconify/vue';
 import { useI18n } from 'vue-i18n';
 import { listFolders, updateFolders } from '@/request/account.js';
+import BatchFolderDialog from './BatchFolderDialog.vue';
 
-const props = defineProps({modelValue:Number});
+const props = defineProps({modelValue:Number, keyword:String});
 const emit = defineEmits(['update:modelValue','changed']);
 const { t } = useI18n();
 const folders = ref([]), manage = ref(false), busy = ref(false);
+const batchOpen = ref(false);
+function onBatchMoved() {
+  if (props.modelValue !== -1) emit('changed');
+}
 const name = ref(''), editId = ref(null), dragId = ref(null);
 const nameInput = ref(null);
 const selectedLabel = computed(() => props.modelValue === -1 ? t('mailboxAllFolders')
@@ -116,6 +124,9 @@ defineExpose({moveTo,shift,reload,createFolder,folders});
 <style scoped>
 .folder-bar,.folder-form,.folder-item { display:flex; align-items:center; gap:6px; min-width:0; }
 .folder-bar { min-height:36px; padding:2px 10px; color:var(--el-text-color-secondary); border-bottom:1px solid var(--el-border-color-lighter); }
+.folder-bar :deep(.el-dropdown) { min-width:0; flex:1; }
+.batch-entry { flex:none; border:0; border-radius:5px; padding:5px 4px; color:var(--el-text-color-secondary); background:none; cursor:pointer; font:inherit; font-size:12px; max-width:50%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.batch-entry:hover,.batch-entry:focus-visible { color:var(--el-color-primary); background:var(--el-color-primary-light-9); }
 .folder-trigger { display:flex; align-items:center; gap:7px; width:100%; min-width:0; padding:5px 2px; border:0; color:var(--el-text-color-regular); background:transparent; font:inherit; font-size:13px; text-align:left; cursor:pointer; }
 .folder-trigger span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .folder-trigger:focus-visible { outline:2px solid var(--el-color-primary-light-5); outline-offset:1px; border-radius:5px; }

@@ -60,6 +60,48 @@ function mail(id, accountId, userId, deleted = 0) {
   sql.prepare('INSERT INTO email(email_id, account_id, user_id, content, text, is_del, status, resend_email_id) VALUES (?, ?, ?, ?, ?, ?, 1, ?)')
     .run(id, accountId, userId, '<p>private</p>', 'private', deleted, 're-' + id);
 }
+describe('creating a mailbox from an unassigned delivery',()=>{
+  beforeEach(()=>{
+    mail(7,0,0);
+    sql.exec("UPDATE email SET type=0,status=7,to_email='NewBox@allowed.example'");
+  });
+  it('creates for the current user once without reassigning the source mail',async()=>{
+    const created=await accountService.createFromMail(c,7,10);
+    expect(created.email).toBe('newbox@allowed.example');
+    expect(sql.prepare('SELECT user_id FROM account').get().user_id).toBe(10);
+    expect(sql.prepare('SELECT user_id,account_id,status FROM email').get()).toMatchObject({user_id:0,account_id:0,status:7});
+    await expect(accountService.createFromMail(context(11),7,11)).rejects.toThrow();
+    expect(sql.prepare('SELECT count(*) n FROM account').get().n).toBe(1);
+  });
+  it('uses the configured administrator’s own account and the normal admin verification exemption',async()=>{
+    currentUser.email=c.env.admin;
+    settings.addEmailVerify=0;
+    const adminContext={...c,get:key=>key==='user'?currentUser:undefined};
+    const created=await accountService.createFromMail(adminContext,7,currentUser.userId);
+    expect(created.email).toBe('newbox@allowed.example');
+    expect(sql.prepare('SELECT user_id FROM account').get().user_id).toBe(currentUser.userId);
+  });
+  it.each(['type=1','status=0','is_del=1','user_id=10','account_id=1'])('rejects ineligible mail: %s',async field=>{
+    sql.exec('UPDATE email SET '+field);
+    await expect(accountService.createFromMail(c,7,10)).rejects.toMatchObject({code:409});
+    expect(sql.prepare('SELECT count(*) n FROM account').get().n).toBe(0);
+  });
+  it('enforces allowed domains, quota and CAPTCHA before creating',async()=>{
+    role.availDomain='blocked.example';
+    await expect(accountService.createFromMail(c,7,10)).rejects.toMatchObject({code:403});
+    role.availDomain='allowed.example';
+    mailbox(5,10,'old@allowed.example');
+    role.accountCount=1;
+    await expect(accountService.createFromMail(c,7,10)).rejects.toMatchObject({code:403});
+    role.accountCount=2;
+    settings.addEmailVerify=0;
+    const verify=vi.spyOn(turnstileService,'verify').mockResolvedValue(undefined);
+    expect(await accountService.createFromMail(c,7,10)).toEqual({requiresVerification:true});
+    expect(sql.prepare('SELECT count(*) n FROM account').get().n).toBe(1);
+    await accountService.createFromMail(c,7,10,'proof');
+    expect(verify).toHaveBeenCalledWith(c,'proof');
+  });
+});
 const signingSecret = 'whsec_' + Buffer.from('local-signature-test-key-32-bytes!').toString('base64');
 function signed(payload, seconds = Math.floor(Date.now() / 1000)) {
   const id = 'msg_fixture', timestamp = String(seconds);
@@ -793,7 +835,7 @@ describe.skipIf(!DatabaseSync)('Resend signed webhook boundary', () => {
     const queried = await settingService.query(c);
     expect(queried.hasResendWebhookSecret).toBe(true);
     expect(JSON.stringify(queried)).not.toContain(signingSecret);
-    const publicFixture={ ...queried, title: 'Xi-Mail', objectProxyBase: 'https://mail.example', r2Domain:'r2.example.test', notice:true, noticeTitle:'private-title', noticeContent:'private-notice-body',
+    const publicFixture={ ...queried, title: 'Xi-Mail', objectProxyBase: 'https://mail.example', r2Domain:'r2.example.test', notice:0, noticeTitle:'private-title', noticeContent:'private-notice-body',
       siteKey: 'public-turnstile-site-key', domainList: ['@allowed.example'], secretKey: 'private-turnstile-secret', resendWebhookSecret: signingSecret, linuxdoClientSecret: 'private-client-secret' };
     vi.spyOn(settingService, 'query').mockResolvedValue(publicFixture);
     const publicConfig = await settingService.websiteConfig(c);

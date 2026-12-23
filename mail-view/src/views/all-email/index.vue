@@ -15,6 +15,7 @@
                  @jump="jumpContent"
                  @refresh-before="refreshBefore"
                  @right-search="rightSearch"
+                 @create-mailbox="createMailbox"
                  @block-sender-domain="blockMailSender"
                  @block-selected-sender-domains="blockSelectedSenderDomains"
                  :type="'all-email'"
@@ -126,6 +127,12 @@
       </template>
 <template #more-actions><el-dropdown-item @click="openSenderStatistics"><Icon icon="mingcute:chart-bar-line" width="18" height="18" />{{ $t('senderStatistics') }}</el-dropdown-item><el-dropdown-item @click="openBathDelete"><Icon icon="mingcute:broom-line" width="18" height="18" />{{ $t('batchDelete') }}</el-dropdown-item></template>
     </emailScroll>
+    <el-dialog v-model="verifyingMailbox" :title="$t('createRecipientMailbox')" append-to-body
+               width="min(360px, calc(100vw - 20px))" @opened="renderVerification" @close="clearVerification">
+      <div style="overflow-wrap:anywhere;margin-bottom:10px">{{ pendingMailbox?.toEmail }}</div>
+      <div ref="verificationHost"></div>
+      <span v-if="verificationError">{{ $t('verifyModuleFailed') }}</span>
+    </el-dialog>
     <SenderStatistics v-model="showSenderStatistics" :filters="statisticsFilters" @select="selectSender" />
     <el-dialog v-model="showBathDelete" :title="$t('clearEmail')" width="min(335px, calc(100vw - 24px))"
                @closed="closedClear">
@@ -158,9 +165,12 @@
 <script setup>
 import {starAdd, starCancel} from "@/request/star.js";
 import emailScroll from "@/components/email-scroll/index.vue"
-import {computed, defineOptions, reactive, ref, watch, onMounted, onBeforeUnmount} from "vue";
+import {computed, defineOptions, reactive, ref, watch, onMounted, onBeforeUnmount, onDeactivated} from "vue";
 import {useEmailStore} from "@/store/email.js";
+import {useAccountStore} from '@/store/account.js';
+import {useUserStore} from '@/store/user.js';
 import {
+  createRecipientMailbox,
   allEmailList,
   allEmailDelete,
   allEmailBatchDelete,
@@ -186,6 +196,54 @@ const {t} = useI18n();
 const emailStore = useEmailStore();
 const settingStore = useSettingStore();
 const sysSetting = useSysSetting();
+const accountStore = useAccountStore();
+const userStore = useUserStore();
+const pendingMailbox = ref(null), verifyingMailbox = ref(false), verificationHost = ref(null), verificationError = ref(false);
+let creatingMailbox = false, widgetId = null;
+function clearVerification() {
+  if (widgetId !== null) window.turnstile?.remove(widgetId);
+  widgetId = null;
+  pendingMailbox.value = null;
+  verificationError.value = false;
+}
+onBeforeUnmount(clearVerification);
+onDeactivated(() => { verifyingMailbox.value = false; });
+function renderVerification() {
+  const mail = pendingMailbox.value;
+  if (!mail || !verificationHost.value) return;
+  try {
+    widgetId = window.turnstile.render(verificationHost.value, {
+      sitekey: settingStore.settings.siteKey, size: verificationHost.value.clientWidth < 300 ? 'compact' : 'flexible',
+      callback: token => {
+        if (pendingMailbox.value === mail && verifyingMailbox.value) createMailbox(mail, token);
+      },
+      'error-callback': () => { verificationError.value = true; },
+    });
+  } catch { verificationError.value = true; }
+}
+async function createMailbox(mail, token) {
+  if (creatingMailbox || !mail.canCreateMailbox) return;
+  creatingMailbox = true;
+  try {
+    const result = await createRecipientMailbox(mail.emailId, token);
+    if (result.requiresVerification) {
+      pendingMailbox.value = mail;
+      verifyingMailbox.value = true;
+      return;
+    }
+    verifyingMailbox.value = false;
+    for (const item of sysEmailScroll.value?.emailList || []) {
+      if (item.toEmail?.toLowerCase() === result.email) item.canCreateMailbox = false;
+    }
+    settingStore.settings.addVerifyOpen = result.addVerifyOpen;
+    accountStore.mailboxRevision++;
+    userStore.refreshUserInfo();
+    ElMessage.success(t('recipientMailboxCreated', {email:result.email}));
+  } catch {
+    // The request interceptor reports the server message. A verification token is single-use.
+    verifyingMailbox.value = false;
+  } finally { creatingMailbox = false; }
+}
 let blockingSender=false;
 async function blockMailSender(address){
   const value=String(address||'').trim();

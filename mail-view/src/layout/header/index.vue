@@ -20,8 +20,10 @@
         <Icon icon="mingcute:moon-line" width="17" height="17" />
       </button>
 
-      <button class="tool-btn" @click="openNotice" aria-label="Notice">
+      <button class="tool-btn notice-trigger" @click="openNotice" :aria-label="$t(uiStore.noticeUnread ? 'noticeUnread' : 'noticeTitle')"
+              :title="$t(uiStore.noticeUnread ? 'noticeUnread' : 'noticeTitle')">
         <Icon icon="mingcute:notification-line" width="18" height="18" />
+        <span v-if="uiStore.noticeUnread" class="notice-dot" aria-hidden="true"></span>
       </button>
 
       <el-dropdown ref="userinfoRef" @visible-change="e => userInfoShow = e" popper-class="detail-dropdown"
@@ -353,6 +355,12 @@ function clickLogout() {
   }
 }
 
+.notice-trigger { position:relative; }
+.notice-dot {
+  position:absolute; top:calc(50% - 11px); left:calc(50% + 4px);
+  width:7px; height:7px; border-radius:50%; background:#ef4444;
+  box-shadow:0 0 0 1.5px var(--el-bg-color); pointer-events:none;
+}
 .lang-btn {
   font-size: 12px;
   font-weight: 600;

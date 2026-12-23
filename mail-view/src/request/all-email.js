@@ -1,5 +1,9 @@
 import http from '@/axios/index.js';
 
+export function createRecipientMailbox(emailId, token) {
+    return http.post('/allEmail/createMailbox', {emailId, token})
+}
+
 export function allEmailList(params) {
     return http.get('/allEmail/list', {params: {...params, skipStats: params.emailId ? '1' : undefined}})
 }

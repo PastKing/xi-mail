@@ -1,6 +1,7 @@
 const KvConst = {
 	AUTH_INFO: 'auth-uid:',
 	SETTING: 'setting:',
+	NOTICE_BOARD: 'site:notice-board',
 	WEBSITE_SUBTITLE: 'website:subtitle',
 	LOADING_STYLE: 'appearance:loading-style',
 	ATTACHMENT_POLICY: 'attachment:policy',

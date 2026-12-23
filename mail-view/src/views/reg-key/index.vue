@@ -33,7 +33,7 @@
           <div class="code-info">
             <div class="info-left">
               <div class="info-left-item">
-                <span class="code" @click="copyCode(item.code)">{{ item.code }}</span>
+                <span class="code" @click="copyText(item.code)">{{ item.code }}</span>
               </div>
               <div class="info-left-item">
                 <div>{{ $t('remainingUses') }}：</div>
@@ -55,7 +55,7 @@
                 <button type="button" class="xi-icon-button" :aria-label="$t('moreNavigation')"><Icon icon="mingcute:settings-3-line" width="18" height="18" /></button>
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item @click="copyCode(item.code)">{{ $t('copy') }}</el-dropdown-item>
+                    <el-dropdown-item @click="copyText(item.code)">{{ $t('copy') }}</el-dropdown-item>
                     <el-dropdown-item @click="openHistory(item)">{{ $t('history') }}</el-dropdown-item>
                     <el-dropdown-item v-if="canEdit(item)" @click="openEdit(item)">{{ $t('change') }}</el-dropdown-item>
                     <el-dropdown-item @click="deleteRegKey(item)">{{ $t('delete') }}</el-dropdown-item>
@@ -104,7 +104,7 @@
         </el-form-item>
         <div v-if="!editTarget" class="invite-preview">
           <span class="invite-form-hint">{{ $t('invitePreview') }}</span>
-          <button type="button" :disabled="!addForm.code.trim()" :aria-label="$t('inviteCopyCode')" @click="copyCode(addForm.code.trim())"><span>{{ addForm.code.trim() || '—' }}</span><Icon icon="mingcute:copy-line" width="16" /></button>
+          <button type="button" :disabled="!addForm.code.trim()" :aria-label="$t('inviteCopyCode')" @click="copyText(addForm.code.trim())"><span>{{ addForm.code.trim() || '—' }}</span><Icon icon="mingcute:copy-line" width="16" /></button>
           <span class="invite-form-hint">{{ roleList.find(item=>item.roleId === addForm.roleId)?.name || '—' }} · {{ $t('inviteUses') }} {{ addForm.count || '—' }} · {{ addForm.expireTime || '—' }}</span>
         </div>
         <el-button class="invite-submit" type="primary" native-type="submit" :loading="addLoading"
@@ -114,14 +114,19 @@
     </el-dialog>
     <el-dialog class="history-list" v-model="showRegKeyHistory" :title="$t('useHistory')" @close="historyRequest++">
       <el-table v-loading="historyLoading" :data="historyList" :empty-text="$t('inviteHistoryEmpty')" max-height="min(360px, 50dvh)">
-        <el-table-column property="email" :label="$t('user')"
-                         :show-overflow-tooltip="true"/>
+        <el-table-column property="email" :label="$t('user')">
+          <template #default="{ row }">
+            <button v-if="row.email" type="button" class="history-email" :title="row.email"
+                    :aria-label="$t('copy') + ' ' + row.email" @click="copyText(row.email)">{{ row.email }}</button>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
         <el-table-column :formatter="formatUserCreateTime" property="createTime"
                          :label="$t('date')" :show-overflow-tooltip="true"/>
       </el-table>
       <div v-if="historyTotal > 0" class="invite-history-footer">
         <span>{{ $t('inviteHistoryTotal', { total: historyTotal }) }}</span>
-        <el-pagination v-if="historyTotal > historyPageSize" small layout="prev, pager, next" :pager-count="5"
+        <el-pagination v-if="historyTotal > historyPageSize" layout="prev, pager, next" :pager-count="5"
                        :current-page="historyPage" :page-size="historyPageSize" :total="historyTotal"
                        :disabled="historyLoading" @current-change="loadHistory" />
       </div>
@@ -290,18 +295,17 @@ function getList(showLoading = false) {
   })
 }
 
-async function copyCode(code) {
+async function copyText(text) {
   try {
-    await navigator.clipboard.writeText(code);
+    await navigator.clipboard.writeText(text);
     ElMessage({
       message: t('copySuccessMsg'),
       type: 'success',
       plain: true,
     })
-  } catch (err) {
-    console.error('复制失败:', err);
+  } catch {
     ElMessage({
-      message: '复制失败',
+      message: t('copyFailMsg'),
       type: 'error',
       plain: true,
     })
@@ -534,6 +538,23 @@ function disabledExpiry(date) { return dayjs(date).format('YYYY-MM-DD') < dayjs(
   }
 }
 
+.history-email {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  &:hover, &:focus-visible { color: var(--el-color-primary); }
+  &:focus-visible { outline: 2px solid var(--el-color-primary-light-5); outline-offset: 1px; }
+}
+
 .invite-history-footer {
   display: flex;
   flex-wrap: wrap;
@@ -542,6 +563,16 @@ function disabledExpiry(date) { return dayjs(date).format('YYYY-MM-DD') < dayjs(
   gap: 8px;
   margin-top: 12px;
   color: var(--el-text-color-secondary);
+
+  .el-pagination {
+    --el-pagination-font-size: 15px;
+    --el-pagination-button-height: 34px;
+    --el-pagination-button-width: clamp(26px, calc((100vw - 76px) / 9), 34px);
+    :deep(.el-pager li) { padding-inline: 2px; }
+  }
+  @media (max-width: 460px) {
+    .el-pagination { width: 100%; justify-content: center; }
+  }
 }
 
 :deep(.history-list .el-dialog__header) {

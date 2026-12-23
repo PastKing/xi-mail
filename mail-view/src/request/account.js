@@ -7,6 +7,7 @@ export function accountList(accountId, size, lastSort, folderId, folderPosition)
 }
 
 export const listFolders = () => http.get('/account/folders');
+export const folderCandidates = (folderId, after) => http.get('/account/folders', {params:{candidates:1,folderId,after}});
 export const updateFolders = data => http.post('/account/folders', data);
 
 export function accountAdd(email,token) {

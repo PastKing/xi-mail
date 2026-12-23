@@ -9,6 +9,7 @@ import flare from '../../src/service/sendflare-service';
 import emailService from '../../src/service/email-service';
 import userService from '../../src/service/user-service';
 import roleService from '../../src/service/role-service';
+import accountService from '../../src/service/account-service';
 import settingService from '../../src/service/setting-service';
 import {writeRoleDomainPolicy} from '../../src/service/role-domain-policy';
 import transfer from '../../src/service/account-transfer-service';
@@ -79,6 +80,17 @@ afterEach(() => {
 });
 
 describe('Recent management endpoint authorization', () => {
+	it('only allows all-mail readers to create from a stored recipient and always uses their session identity',async()=>{
+		const create=vi.spyOn(accountService,'createFromMail').mockResolvedValue({email:'box@local.example'});
+		const call=()=>request('/allEmail/createMailbox',{method:'POST',body:{emailId:8,email:'other@local.example',userId:88,token:'proof'}});
+		permissions=['account:add','email:query'];
+		expect((await call()).body.code).toBe(403);
+		expect(create).not.toHaveBeenCalled();
+		permissions=['all-email:query'];
+		const response=await call();
+		expect(response.body.code).toBe(200);
+		expect(create).toHaveBeenCalledWith(expect.anything(),8,10,'proof');
+	});
 	async function request(path='/allEmail/senderStatistics', options={}) {
 		const auth={tokens:[],sessions:{},user:{userId:10,email:'user@local.example'},refreshTime:new Date().toISOString()};
 		sessionService.add(c,auth,'boundary-fixture','password');

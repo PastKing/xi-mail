@@ -5,6 +5,13 @@ import {blockSenderDomains} from '../service/sender-domain-block-service';
 import s3Service from '../service/s3-service';
 import rateLimit from '../service/security-rate-limit-service';
 import userContext from '../security/user-context';
+import {readBoard, publishedBoard} from '../service/notice-service';
+
+app.get('/setting/notices', async c => {
+	c.header('Cache-Control','no-store');
+	const board = await readBoard(c);
+	return c.json(result.ok(board && board.revision > Number(c.req.query('revision') || 0) ? publishedBoard(board) : null));
+});
 
 app.post('/setting/s3/test',async(c)=>{
 	c.header('Cache-Control','no-store');

@@ -6,8 +6,26 @@
     <linearGradient id="water" x2="0" y2="1">
       <stop stop-color="#686a9d"/><stop offset=".46" stop-color="#213b6a"/><stop offset="1" stop-color="#09182e"/>
     </linearGradient>
-    <linearGradient id="beam">
-      <stop stop-color="#fff0b9" stop-opacity=".92"/><stop offset="1" stop-color="#ffeaba" stop-opacity="0"/>
+    <linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="246" x2="906">
+      <stop stop-color="#fff0b9" stop-opacity=".9"/>
+      <stop offset=".45" stop-color="#ffdfa0" stop-opacity=".44"/>
+      <stop offset=".83" stop-color="#ffe7ac" stop-opacity=".21"/>
+      <stop offset="1" stop-color="#fff3c8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="moon-track" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="633" y2="892">
+      <stop stop-color="#fffbe1"/>
+      <stop offset=".24" stop-color="#ffefca" stop-opacity=".9"/>
+      <stop offset=".62" stop-color="#ffdeb3" stop-opacity=".64"/>
+      <stop offset="1" stop-color="#eee1dc" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="sea-surface"><rect y="633" width="1440" height="267"/></clipPath>
+    <radialGradient id="moon-mist">
+      <stop stop-color="#ffefc9" stop-opacity=".62"/>
+      <stop offset=".5" stop-color="#ffdabc" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#ffdbcc" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lit-sail" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fff1b4"/><stop offset="1" stop-color="#e29760" stop-opacity=".36"/>
     </linearGradient>
     <radialGradient id="glow">
       <stop stop-color="#ffdd8a" stop-opacity=".95"/><stop offset="1" stop-color="#ffc668" stop-opacity="0"/>
@@ -36,17 +54,31 @@
   <use href="#spark" transform="translate(713 291) scale(.8)"/>
   <use href="#spark" transform="translate(1200 90) scale(.75)"/>
   <use href="#spark" transform="translate(401 80) scale(.42)"/>
-  <circle cx="503" cy="232" r="156" fill="url(#glow)" opacity=".12"/>
-  <path d="M528 161a74 74 0 1 0 45 109 72 72 0 0 1-45-109Z" fill="#fff0c9"/>
-  <path d="M430 212q-29 1-38 12l-78 7h188zM482 306l65-4 24-12 36 4 20 8 95 6zM0 444l73-11 93 18H0z" fill="#9fa2cf" opacity=".3"/>
+  <g class="harbour-moon">
+    <circle cx="503" cy="232" r="156" fill="url(#glow)" opacity=".15"/>
+    <path d="M528 161a74 74 0 1 0 45 109 72 72 0 0 1-45-109Z" fill="#fff0c9"/>
+    <path d="M430 212q-29 1-38 12l-78 7h188zM482 306l65-4 24-12 36 4 20 8 95 6z" fill="#9fa2cf" opacity=".3"/>
+  </g>
+  <path d="M0 444l73-11 93 18H0z" fill="#9fa2cf" opacity=".3"/>
   <path d="M0 510l131-26 115 49 105 8 32 25 44-2 51 27 85-14 123 16 61-41 109-33 119 13 112-60 154 5 199-116v289H0z" fill="#455487"/>
   <path d="M0 542l195-15 146 32 126 49 90 3 109 18 99-36 63-7 77-37 131-14 236-75 168-7v197H0z" fill="#2a416c"/>
   <path d="M0 633h1440v267H0z" fill="url(#water)"/>
   <path d="M0 633h1440v267H0z" fill="url(#waves)" opacity=".33"/>
-  <path d="M474 640h90l-78 4 55 6-103 2 80 2-42 6 91 4-39 3-12 6-42-2 38-4-65-7 18-10zM454 676l75-2-12 4zM477 690l84-5-55 7 15 4-65 3 40-6zM499 707l42-3-14 5zM456 722l60-3-10 4zM485 745l32-3 41 5z" fill="#ffcda2" opacity=".8"/>
+  <g class="moon-reflection">
+    <ellipse cx="499" cy="637" rx="154" ry="4" fill="url(#moon-mist)"/>
+    <ellipse cx="499" cy="641" rx="94" ry="171" fill="url(#moon-mist)" opacity=".57" clip-path="url(#sea-surface)"/>
+    <ellipse cx="499" cy="747" rx="126" ry="128" fill="url(#moon-mist)" opacity=".21"/>
+    <g fill="url(#moon-track)">
+      <path class="moon-wave-far" d="M457 636q42-3 82 0l-39 2zM484 641l60-1-12 2-40 1zM446 645l69-1-23 3h-33zM477 650q45-4 81 0l-34 2zM463 655l45-1-10 3zM514 657l28-1-4 2zM487 663l67-2-31 4zM423 661l30-1-11 2zM448 669q35-4 81 0l-49 2zM536 675l31-1-8 2zM457 681l48-2 24 3-43 1zM507 687l55-1-16 3z"/>
+      <path class="moon-wave-mid" d="M440 675l29-1-7 3zM471 688l28-1-12 3zM410 696l46-3-16 4zM483 698q31-5 55-1l-14 3zM449 705l36-2 24 3-48 1zM523 711l54-1-19 4zM477 719l61-3-14 5zM430 727l47-3-13 4zM490 730l26-3 37 3-42 2zM466 741l64-4-25 6zM550 747l39-3-12 4zM418 752l68-4-21 5zM496 757l46-4-11 5z"/>
+      <path class="moon-wave-near" d="M438 766l57-3-23 5zM514 771l73-3-37 5zM471 780l49-3 26 4-67 1zM548 792l61-5-34 6zM396 789l80-2-18 5zM444 804l48-5 49 4-61 3zM510 819l78-4-18 5zM490 837l54-6-22 7zM548 850l80-2-49 5zM503 865l67-7-15 7z"/>
+    </g>
+    <g class="moon-glints" fill="#fffbe5">
+      <path d="M472 660l2 5 11 1-11 1-2 5-1-5-11-1 11-1zM497 736l2 6 15 1-15 1-2 6-1-6-13-1 13-1z"/>
+      <path d="M537 690l1 4 7 1-7 1-1 4-1-4-7-1 7-1zM552 772l1 3 9 1-9 1-1 4-1-4-8-1 8-1z"/>
+    </g>
+  </g>
   <g fill="#101d3d">
-    <path d="M636 670h61l-12 10h-40zM670 611v54h-33zM675 629v35h19z"/>
-    <circle cx="681" cy="673" r="1.5" fill="#ffedb1"/>
     <path d="M0 524l109 20 54 43 143 2 49 31 39 45 52 18-446 8z"/>
     <use href="#pine" transform="translate(17 440) scale(1.16)"/><use href="#pine" transform="translate(55 445) scale(1.3)"/>
     <use href="#pine" transform="translate(86 481) scale(.86)"/><use href="#pine" transform="translate(110 501) scale(.7)"/>
@@ -59,8 +91,30 @@
   <path d="M242 485h9v18h-9zm-4 109v-24q8-8 16 0v24zM211 406h71l-7 12h-58zM221 369l25-20 26 20z" fill="#13213e"/>
   <path d="M246 351v-17m-17 34v39m35-39v39m-49 0v-14h63v14" stroke="#121d3a" stroke-width="4" fill="none"/>
   <path d="M232 371h29v23h-29z" fill="#ffe493"/>
-  <path d="M247 372L908 240v265L247 391z" fill="url(#beam)" opacity=".6"/>
-  <circle cx="246" cy="382" r="68" fill="url(#glow)" opacity=".86"/>
+  <g class="beacon">
+    <g class="light-cone" opacity=".62">
+      <path d="M246 374L906 295v174L246 390z" fill="url(#beam)"/>
+      <path d="M246 378L906 340v84L246 386z" fill="url(#beam)" opacity=".28"/>
+    </g>
+    <circle class="lantern" cx="246" cy="382" r="68" fill="url(#glow)" opacity=".86"/>
+  </g>
+  <g transform="translate(665 698)">
+    <g class="boat-course"><g class="boat-details">
+      <ellipse class="boat-pool" cy="2" rx="105" ry="13" fill="url(#moon-mist)" opacity=".12"/>
+      <path fill="#0a1834" opacity=".55" d="M-33 3q35-3 65 1L8 7l16 3-41 1 6-3zM-20 16l28-2 7 3zM-8 22l16-2-4 3z"/>
+      <path class="wake" d="M-68-1l44 3-18 1zM25 1l50-3-42 5zM-48 7l31-1-15 3zM17 7l27 1-19 1z" fill="#ecf2fe" opacity=".62"/>
+      <g class="boat" fill="#0a1935">
+        <path d="M-37-12Q0-9 36-12L24 0h-50zM-2-79h3v69h-3zM-12-17h21l7 7h-30z"/>
+        <path d="M-2-77l-14 4 14 3z" fill="#cf6e56"/>
+        <path d="M-4-72Q-11-41-35-19l31-2zM4-63Q9-37 30-18L4-21z" fill="#192649"/>
+        <path class="sail-light" d="M-4-72Q-11-41-35-19l31-2zM4-63Q9-37 30-18L4-21z" fill="url(#lit-sail)" opacity=".15"/>
+        <path d="M-4-72Q-11-41-35-19l31-2M4-63v42l26 3" fill="none" stroke="#ffe8b8" stroke-width="1.25" opacity=".68"/>
+        <path fill="#ffdb87" d="M-10-15h5v3h-5zM0-15h5v3H0z"/>
+        <circle class="boat-signal" cx="-1" cy="-79" r="13" fill="url(#glow)"/>
+        <circle cx="-1" cy="-79" r="1.7" fill="#ffedb1"/>
+      </g>
+    </g></g>
+  </g>
   <path d="M0 567l190 7 55 17 56-6 31 33-33 29 44 18 32 26 71 13H0zM0 617l203 102 125 17 111 72 134 39 58 53H0z" fill="#0c1831"/>
   <path d="M0 640l144 55 89 63 178 47 121 95H0z" fill="#081127"/>
   <g fill="#091329">

@@ -46,7 +46,7 @@
       </el-tooltip>
     </div>
 
-    <MailboxFolders ref="foldersRef" v-model="selectedFolder" @changed="refresh" />
+    <MailboxFolders ref="foldersRef" v-model="selectedFolder" :keyword="searchKeyword" @changed="refresh" />
 
     <el-scrollbar class="scrollbar" ref="scrollbarRef">
       <div v-infinite-scroll="getAccountList" :infinite-scroll-distance="400" :infinite-scroll-immediate="false">
@@ -341,6 +341,7 @@ const addForm = reactive({
 });
 let skeletonRows = 8;
 const queryParams = { size: 100 };
+let listGeneration = 0;
 
 const transferShow = ref(false);
 const transferLoading = ref(false);
@@ -382,6 +383,10 @@ watch(() => accountStore.changeUserAccountName, () => {
 });
 
 watch(selectedFolder, () => refresh());
+
+watch(() => accountStore.mailboxRevision, () => {
+  if (hasPerm('account:query') && selectedFolder.value <= 0) refresh();
+});
 
 
 window.onTurnstileError = (e) => {
@@ -462,7 +467,7 @@ function remove(acc) {
 }
 
 function refresh() {
-  if (loading.value) return;
+  listGeneration++;
   loading.value = false;
   followLoading.value = false;
   noLoading.value = false;
@@ -579,6 +584,7 @@ async function copyAccount(email) {
 
 function getAccountList() {
   if (loading.value || followLoading.value || noLoading.value) return;
+  const generation = listGeneration;
   if (accounts.length === 0) { loading.value = true; }
   else { followLoading.value = true; }
   let start = Date.now();
@@ -587,6 +593,7 @@ function getAccountList() {
   accountList(accountId, queryParams.size, lastSort, selectedFolder.value, accounts.at(-1)?.folderPosition ?? 0).then(async list => {
     let duration = Date.now() - start;
     if (duration < 200) await sleep(200 - duration);
+    if (generation !== listGeneration) return;
     if (list.length < queryParams.size) noLoading.value = true;
     if (accounts.length === 0 && list[0]) changeAccount(list.find(item => item.accountId === accountStore.currentAccountId) || list[0]);
     accounts.push(...list);
@@ -594,6 +601,7 @@ function getAccountList() {
     followLoading.value = false;
     first = false;
   }).catch(() => {
+    if (generation !== listGeneration) return;
     loading.value = false;
     followLoading.value = false;
   });
@@ -880,6 +888,13 @@ path[fill="#ffdda1"] { fill: #ffdd7d; }
     min-height: 38px;
     .row-icon { flex-basis: 32px; width: 32px; height: 32px; }
     .row-actions { opacity: 1; }
+  }
+}
+
+.dark .account-row .row-actions .xi-icon-button {
+  &:hover, &:focus-visible { background: rgb(255 255 255 / 4%); }
+  @media (hover: none) {
+    &:hover:not(:focus-visible) { background: transparent; }
   }
 }
 

@@ -6,7 +6,7 @@ export const SETTINGS_SEARCH_KEYS = {
  security:['autoBan','banMessage','emailKeywordBlacklist','senderDomainBlacklist','syncDelete','autoCleanEmail','newEmailNotify','globalToken','cleanupTitle'],
  registration:['addAccount','multipleEmail','emailPrefix','randomPrefixLength','receiveEmail','autoRefresh','sendEmail','noRecipientTitle','sendProvider','resendWebhookTitle'],
  domain:['domainList','domainMapping'],
- integration:['workersAi','aiModel','aiCodeEnable','s3Configuration','storageType',...ATTACHMENT_LIMIT_KEYS,'tgBot','feishuBot','otherEmail','forwardingRules','signUpVerification','loginVerification','addEmailVerification','noticeTitle','noticePopup','popUp'],
+ integration:['workersAi','aiModel','aiCodeEnable','s3Configuration','storageType',...ATTACHMENT_LIMIT_KEYS,'tgBot','feishuBot','otherEmail','forwardingRules','signUpVerification','loginVerification','addEmailVerification','noticeTitle','noticePopup','popUp','noticeTimeline','announcement'],
  oauth:['oauthIntegration'], 'sub-workers':['subWorkerManage'], appearance:['colorTheme','loadingAnimation','layoutMode','loginTemplate'],language:['languageSettings','interfaceLanguages','mailTranslation'],servers:['serverManage'],about:['about'],
 };
 export const SETTINGS_SEARCH_ALIASES = {

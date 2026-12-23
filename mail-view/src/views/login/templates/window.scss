@@ -12,7 +12,40 @@
     grid-area: 1 / 1 / -1 / -1;
     width: 100%;
     align-self: stretch;
-    background: url('./harbour.svg') 27% center / cover no-repeat;
+    container-type: size;
+    background: linear-gradient(#0a1432, #09182e);
+    :deep(svg) {
+      width: min(110%, 205cqh, max(100%, 160cqh));
+      height: auto;
+      left: 27%; top: 50%; translate: -27% -50%;
+      @media (min-width: 801px) {
+        @container (aspect-ratio > 41/20) {
+          left: 0; translate: 0 -50%;
+          mask-image: linear-gradient(90deg, black 68%, transparent);
+        }
+        @container (aspect-ratio < 16/11) {
+          mask-image: linear-gradient(transparent, black 10% 89%, transparent);
+        }
+      }
+    }
+    :deep(.light-cone), :deep(.lantern) { transform-origin: 246px 382px; }
+    :deep(.light-cone) { transform: rotate(18deg); }
+    :deep(.boat-signal) { transform-origin: -1px -79px; }
+    @media (prefers-reduced-motion: no-preference) {
+      // The boat, beam and reflected light share one crossing cycle.
+      --crossing: 26s;
+      :deep(.boat-course) { animation: harbour-crossing var(--crossing) ease-in-out infinite; }
+      :deep(.light-cone) { animation: harbour-sweep var(--crossing) infinite; }
+      :deep(.boat-pool), :deep(.sail-light) { animation: harbour-light var(--crossing) infinite; }
+      :deep(.boat-signal) { animation: harbour-signal var(--crossing) infinite; }
+      :deep(.boat) { animation: harbour-swell 3.9s ease-in-out infinite; }
+      :deep(.wake) { animation: harbour-ripple 1.95s ease-in-out infinite alternate; }
+      :deep(.moon-wave-far) { animation: harbour-ripple 3.3s ease-in-out infinite alternate; }
+      :deep(.moon-wave-mid) { animation: harbour-ripple 2.6s ease-in-out infinite alternate-reverse; }
+      :deep(.moon-wave-near) { animation: harbour-ripple 4.2s -1.8s ease-in-out infinite alternate; }
+      :deep(.moon-glints path) { animation: harbour-glints 5.2s ease-in-out infinite; }
+      :deep(.moon-glints path + path) { animation-delay: -1.4s; }
+    }
     position: relative;
     overflow: hidden;
     &::after {
@@ -47,6 +80,42 @@
   .page-footer { grid-column: 2; position: relative; }
   .page-footer a { color: #ebf1ff; }
 }
+@keyframes harbour-crossing {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(-239px, 21px); }
+}
+@keyframes harbour-sweep {
+  0%, 100% { transform: rotate(14deg) scaleX(.98); opacity: .52; }
+  11% { transform: rotate(36deg) scaleX(.86); opacity: .8; }
+  23% { transform: rotate(43deg) scaleX(.78); opacity: .72; }
+  35% { transform: rotate(54deg) scaleX(.68); opacity: .64; }
+  45%, 54% { transform: rotate(3deg); opacity: .48; }
+  64% { transform: rotate(55deg) scaleX(.68); opacity: .73; }
+  76% { transform: rotate(44deg) scaleX(.78); opacity: .8; }
+  87% { transform: rotate(37deg) scaleX(.87); opacity: .68; }
+}
+@keyframes harbour-light {
+  0%, 6%, 39%, 61%, 93%, 100% { opacity: .08; }
+  11%, 35%, 64%, 87% { opacity: .7; }
+  23%, 76% { opacity: .95; }
+}
+@keyframes harbour-signal {
+  0%, 12%, 15%, 18%, 65%, 68%, 71%, 100% { transform: scale(.72); opacity: .5; }
+  13.5%, 16.5%, 66.5%, 69.5% { transform: scale(1.65); opacity: 1; }
+}
+@keyframes harbour-swell {
+  0%, 100% { transform: translateY(1px) rotate(-1.8deg); }
+  50% { transform: translateY(-1.5px) rotate(2deg); }
+}
+@keyframes harbour-ripple {
+  from { transform: translate(-5px, 0); opacity: .5; }
+  to { transform: translate(6px, 1.6px); opacity: 1; }
+}
+@keyframes harbour-glints {
+  0%, 46%, 100% { opacity: .05; }
+  18%, 72% { opacity: .92; }
+  26%, 80% { opacity: .39; }
+}
 @keyframes night-trail {
   0%, 80% { transform: rotate(-27deg); opacity: 0; }
   83% { opacity: .85; }
@@ -60,9 +129,19 @@
     .card-wrapper { grid-template-columns: 100%; grid-template-rows: minmax(116px, 1fr) auto minmax(64px, 1fr); }
     .night-sky {
       grid-row: 1;
-      background-position: 20% 22%;
-      background-size: auto max(235%, 62.5vw);
-      mask-image: linear-gradient(black 80%, transparent);
+      align-self: end;
+      height: min(100%, 54vw);
+      background: none;
+      :deep(svg) {
+        width: min(108%, 242cqh); left: 0; top: 50%; translate: 0 -59%;
+        mask-image: linear-gradient(90deg, black 63%, transparent);
+      }
+      :deep(.harbour-moon) { transform: translateY(118px); }
+      @container (height < 120px) {
+        :deep(svg) { width: min(108%, 266cqh); }
+        :deep(.boat-details) { transform: scale(1.26); }
+      }
+      mask-image: linear-gradient(black 83%, transparent);
     }
     .auth-card {
       grid-column: 1; width: min(94%, 460px); padding: 18px clamp(15px, 5vw, 24px);

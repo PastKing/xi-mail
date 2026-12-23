@@ -6,6 +6,8 @@ export const useUiStore = defineStore('ui', {
         accountShow: false,
         backgroundLoading: true,
         changeNotice: 0,
+        noticeUnread: false,
+        noticeLogin: false,
         writerRef: null,
         changePreview: 0,
         previewData: {},

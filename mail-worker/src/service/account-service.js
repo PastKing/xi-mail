@@ -6,8 +6,9 @@ import userService from './user-service';
 import emailService from './email-service';
 import orm from '../entity/orm';
 import account from '../entity/account';
+import mail from '../entity/email';
 import { and, asc, eq, gt, count, sql, ne, or, lt, desc } from 'drizzle-orm';
-import {isDel, settingConst} from '../const/entity-const';
+import {emailConst, isDel, settingConst} from '../const/entity-const';
 import settingService from './setting-service';
 import turnstileService from './turnstile-service';
 import roleService from './role-service';
@@ -18,7 +19,20 @@ import { folderAccounts } from './account-folder-service';
 
 const accountService = {
 
-	async add(c, params, userId) {
+	async createFromMail(c, emailId, userId, token) {
+		if (!Number.isSafeInteger(emailId) || emailId < 1) throw BizError.translated('noUnassignedRecipient', 400);
+		// Only the stored delivery address is eligible. Never reassign old messages or their attachments.
+		const row = await orm(c).select({email: mail.toEmail}).from(mail).where(and(
+			eq(mail.emailId, emailId), eq(mail.isDel, isDel.NORMAL), eq(mail.type, emailConst.type.RECEIVE),
+			eq(mail.status, emailConst.status.NOONE), eq(mail.userId, 0), eq(mail.accountId, 0)
+		)).get();
+		if (!row?.email) throw BizError.translated('noUnassignedRecipient', 409);
+		const created = await this.add(c, {email: row.email, token}, userId, {allowChallenge: true});
+		if (created.requiresVerification) return created;
+		return {email: created.email, addVerifyOpen: created.addVerifyOpen};
+	},
+
+	async add(c, params, userId, {allowChallenge = false} = {}) {
 
 		const { addEmailVerify , addEmail, manyEmail, addVerifyCount, minEmailPrefix, emailKeywordBlacklist, domainList } = await settingService.query(c);
 
@@ -81,16 +95,11 @@ const accountService = {
 		const isAdmin = currentUserEmail && currentUserEmail === c.env.admin;
 
 		if (!isAdmin) {
-			if (addEmailVerify === settingConst.addEmailVerify.OPEN) {
-				addVerifyOpen = true
+			addVerifyOpen = addEmailVerify === settingConst.addEmailVerify.OPEN ||
+				(addEmailVerify === settingConst.addEmailVerify.COUNT && await verifyRecordService.isOpenAddVerify(c, addVerifyCount));
+			if (addVerifyOpen) {
+				if (allowChallenge && !token) return {requiresVerification: true};
 				await turnstileService.verify(c, token);
-			}
-
-			if (addEmailVerify === settingConst.addEmailVerify.COUNT) {
-				addVerifyOpen = await verifyRecordService.isOpenAddVerify(c, addVerifyCount);
-				if (addVerifyOpen) {
-					await turnstileService.verify(c, token)
-				}
 			}
 		}
 

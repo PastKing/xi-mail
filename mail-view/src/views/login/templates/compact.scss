@@ -9,8 +9,6 @@
     .tab { padding-block: 8px; }
     .fields { row-gap: 11px; }
     .field { gap: 4px; }
-    .reg-key-tips:empty { display: none; }
-    .register-password-feedback { margin-top: 0; }
     .page-footer { margin-top: 12px; }
   }
   .template-editorial {
@@ -30,8 +28,22 @@
   }
 }
 
+@media (min-width: 801px) and (max-height: 820px) {
+  .template-crew, .template-verse, .template-passport {
+    .card-wrapper { grid-template-rows: minmax(16px, 1fr) auto minmax(56px, 1fr); }
+    .auth-card { padding-block: 22px; }
+    .card-heading, .tab-bar { margin-bottom: 12px; }
+    .field { gap: 4px; }
+    .page-footer { margin-top: 18px; }
+  }
+  .template-crew .card-wrapper { grid-template-rows: minmax(12px, 1fr) auto minmax(64px, 1fr); }
+  .template-verse .verse-panel { min-height: min(540px, 100dvh - 112px); }
+  .template-verse .auth-card { min-height: auto; }
+}
+
 @media (min-width: 801px) and (max-height: 780px) {
-  .template-editorial, .template-window, .template-grid, .template-envelope, .template-fatfish {
+  .template-editorial, .template-window, .template-grid, .template-envelope, .template-fatfish,
+  .template-crew, .template-verse, .template-passport {
     .card-header, .card-heading, .tab-bar { margin-bottom: 9px; }
     .card-heading h2 { font-size: 24px; }
     .card-heading p { display: none; }
@@ -53,16 +65,19 @@
 }
 
 @media (min-width: 801px) and (max-height: 675px) {
-  .template-editorial, .template-window, .template-grid, .template-envelope, .template-fatfish {
+  .template-editorial, .template-window, .template-grid, .template-envelope, .template-fatfish,
+  .template-crew, .template-verse, .template-passport {
     .card-header, .card-heading, .tab-bar { margin-bottom: 6px; }
-    .fields { row-gap: 7px; }
+    .fields { row-gap: 6px; }
     .field { gap: 3px; }
     .input-main input { height: 36px; }
     .logo-icon { width: 26px; height: 26px; }
   }
-  .template-window .auth-card, .template-grid .auth-card, .template-fatfish .auth-card {
+  .template-window .auth-card, .template-grid .auth-card, .template-fatfish .auth-card,
+  .template-crew .auth-card, .template-verse .auth-card, .template-passport .auth-card {
     padding-block: 16px;
   }
+  .template-fatfish .card-wrapper { padding-top: 20px; }
   .template-envelope {
     .card-wrapper::before, .envelope-pocket { margin-bottom: -22px; }
     .envelope-pocket::after { clip-path: polygon(0 100%,0 calc(100% - 44px),50% calc(100% - 28px),100% calc(100% - 44px),100% 100%); }
@@ -70,6 +85,41 @@
     .card-wrapper { grid-template-rows: minmax(10px, 1fr) auto 56px minmax(0, 1fr); }
     .page-footer { margin-top: 30px; }
     .auth-card { padding-block: 14px 32px; }
+  }
+}
+
+@media (max-width: 800px) {
+  .template-crew, .template-verse, .template-fatfish {
+    .card-wrapper { grid-template-rows: minmax(10px, 1fr) auto auto minmax(54px, 1fr); }
+  }
+  .template-crew .card-wrapper { grid-template-rows: minmax(10px, 1fr) auto auto minmax(62px, 1fr); }
+  .template-editorial .card-wrapper { grid-template-rows: minmax(12px, 1fr) auto auto auto minmax(54px, 1fr); }
+  .template-editorial .editorial-print { height: clamp(60px, 12dvh, 120px); }
+  .template-envelope .card-wrapper { grid-template-rows: minmax(12px, 1fr) auto minmax(74px, 1fr); }
+  .template-window .card-wrapper { grid-template-rows: minmax(90px, 1fr) auto minmax(54px, 1fr); }
+  .template-fatfish .fish-panel { width: clamp(78px, 13dvh, 130px); }
+}
+
+@media (max-width: 800px) and (max-height: 760px) {
+  .template-passport .card-wrapper {
+    grid-template-rows: minmax(14px, 1fr) auto minmax(54px, 1fr);
+  }
+  .template-crew, .template-verse {
+    .crew-panel, .verse-panel { height: 70px; }
+    .auth-card { padding-block: 12px; }
+  }
+  .template-editorial .editorial-print { height: 52px; }
+  .template-fatfish .auth-card { padding-block: 12px; }
+  .template-fatfish .fish-panel { width: 68px; margin-bottom: 4px; }
+  .template-window .card-wrapper { grid-template-rows: minmax(76px, 1fr) auto minmax(54px, 1fr); }
+  .template-passport .card-header { margin-bottom: 8px; padding-bottom: 8px; }
+  .login-page {
+    .card-heading, .tab-bar { margin-bottom: 8px; }
+    .card-heading p { display: none; }
+    .tab { padding-block: 6px; }
+    .field { gap: 3px; }
+    .input-main input { height: 39px; }
+    .primary-btn { height: 41px; margin-top: 2px; }
   }
 }
 

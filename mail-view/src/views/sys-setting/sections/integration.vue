@@ -211,24 +211,7 @@
       </div>
     </div>
 
-    <div v-if="inArea('notice')" class="settings-card">
-      <div class="card-title"><Icon icon="mingcute:announcement-line" width="15" height="15"/>{{ $t('noticeTitle') }}</div>
-      <div class="card-content">
-        <div class="setting-item">
-          <div><span>{{ $t('noticePopup') }}</span></div>
-          <div class="forward">
-            <span>{{ setting.notice === 0 ? $t('enabled') : $t('disabled') }}</span>
-            <el-button class="settings-action" @click="noticePopupShow = true">{{ $t('manage') }}</el-button>
-          </div>
-        </div>
-        <div class="setting-item">
-          <div><span>{{ $t('popUp') }}</span></div>
-          <div class="forward">
-            <el-button class="settings-action" @click="uiStore.showNotice()">{{ $t('preview') }}</el-button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <NoticeSettings v-if="inArea('notice')" />
 
     <!-- ── Dialogs ── -->
     <el-dialog class="sys-setting-dialog ss-dialog-sm" v-model="r2DomainShow" :title="$t('addOsDomain')"
@@ -383,34 +366,6 @@
       </template>
     </el-dialog>
 
-    <el-dialog top="5vh" v-model="noticePopupShow" :title="$t('noticePopup')" class="sys-setting-dialog notice-popup"
-               @closed="resetNoticeForm">
-      <form @submit.prevent>
-        <div class="notice-form-grid">
-          <div class="notice-form-row">
-            <span class="notice-form-label">{{ $t('titleDesc') }}</span>
-            <el-input v-model="noticeForm.noticeTitle" :placeholder="$t('titleDesc')"/>
-          </div>
-          <div class="notice-form-row">
-            <span class="notice-form-label">{{ $t('width') }}</span>
-            <el-input-number v-model="noticeForm.noticeWidth" :min="300" :max="1200" :step="20" style="width:100%">
-              <template #suffix>px</template>
-            </el-input-number>
-          </div>
-        </div>
-        <notice-editor v-model="noticeForm.noticeContent" />
-      </form>
-      <template #footer>
-        <div class="dialog-footer">
-          <el-switch v-model="noticeForm.notice" :active-value="0" :inactive-value="1" :active-text="$t('enable')"
-                     :inactive-text="$t('disable')"/>
-          <div>
-            <el-button @click="uiStore.previewNotice({ ...noticeForm })">{{ $t('preview') }}</el-button>
-            <el-button :loading="isSaving('noticeTitle','noticeContent','notice')" :disabled="isSaving('noticeTitle','noticeContent','notice')" type="primary" @click="saveNoticePopup">{{ $t('save') }}</el-button>
-          </div>
-        </div>
-      </template>
-    </el-dialog>
 
   </div>
 </template>
@@ -422,9 +377,8 @@ import {computed, defineOptions, reactive, ref, watch} from "vue";
 import {Icon} from "@iconify/vue";
 import {useI18n} from "vue-i18n";
 import {isEmail} from "@/utils/verify-utils.js";
-import {useUiStore} from "@/store/ui.js";
 import {useSysSetting} from "../use-sys-setting.js";
-import NoticeEditor from "../components/notice-editor.vue";
+import NoticeSettings from '../components/NoticeSettings.vue'
 import { useRoute } from 'vue-router';
 import {testS3Connection} from '@/request/setting';
 
@@ -440,12 +394,11 @@ const sectionArea = computed(() => {
   const key = route.query.find
   if (['tgBot','feishuBot','otherEmail','forwardingRules'].includes(key)) return 'forward'
   if (['signUpVerification','loginVerification','addEmailVerification'].includes(key)) return 'verify'
-  if (['noticeTitle','noticePopup','popUp'].includes(key)) return 'notice'
+  if (['noticeTitle','noticePopup','popUp','noticeTimeline','announcement'].includes(key)) return 'notice'
   if (['workersAi','aiModel','aiCodeEnable','s3Configuration','storageType',...ATTACHMENT_LIMIT_KEYS].includes(key)) return 'storage'
   return 'all'
 })
 const inArea = area => sectionArea.value === 'all' || sectionArea.value === area
-const uiStore = useUiStore()
 const {setting, isSaving, clearS3Loading, editSetting, change, beforeChange, onSettingsLoaded, onSettingsDirty} = useSysSetting()
 
 const r2DomainShow = ref(false)
@@ -454,7 +407,6 @@ const addS3Show = ref(false)
 const turnstileShow = ref(false)
 const tgSettingShow = ref(false)
 const feishuSettingShow = ref(false)
-const noticePopupShow = ref(false)
 const regVerifyCount = ref(1)
 const addVerifyCount = ref(1)
 const aiCodeFilterData = ref([])
@@ -485,16 +437,6 @@ const s3PreviewAddress=computed(()=>{
 })
 watch(s3,()=>{s3TestPassed.value=false})
 
-const noticeForm = reactive({
-  noticeTitle: '',
-  noticeContent: '',
-  noticeType: '',
-  noticeDuration: '',
-  noticePosition: '',
-  noticeOffset: 0,
-  notice: 0,
-  noticeWidth: 0
-})
 
 const tgChatId = ref([])
 const customDomain = ref('')
@@ -535,23 +477,12 @@ function resetS3Form() {
   s3TestPassed.value=false
 }
 
-function resetNoticeForm() {
-  noticeForm.notice = setting.value.notice
-  noticeForm.noticeContent = setting.value.noticeContent
-  noticeForm.noticeDuration = setting.value.noticeDuration
-  noticeForm.noticeTitle = setting.value.noticeTitle
-  noticeForm.noticePosition = setting.value.noticePosition
-  noticeForm.noticeType = setting.value.noticeType
-  noticeForm.noticeOffset = setting.value.noticeOffset
-  noticeForm.noticeWidth = setting.value.noticeWidth
-}
 
 onSettingsLoaded(() => {
   if(!r2DomainShow.value)r2DomainInput.value = setting.value.r2Domain
   regVerifyCount.value = setting.value.regVerifyCount
   addVerifyCount.value = setting.value.addVerifyCount
   if(!addS3Show.value)resetS3Form()
-  if(!noticePopupShow.value)resetNoticeForm()
   if (aiFilterBaseline === undefined || JSON.stringify(aiCodeFilterData.value) === aiFilterBaseline) resetAiCodeFilter()
   if (forwardBaseline === undefined || forwardSnapshot() === forwardBaseline) resetForwardEmail()
   if (ruleBaseline === undefined || ruleSnapshot() === ruleBaseline) resetForwardRules()
@@ -778,14 +709,6 @@ async function ruleEmailSave() {
   if (ok) ruleBaseline = saved
 }
 
-function saveNoticePopup() {
-  noticeForm.noticeOffset = noticeForm.noticeOffset || 0
-  noticeForm.noticeWidth = noticeForm.noticeWidth || 0
-  noticeForm.noticeDuration = noticeForm.noticeDuration || 0
-  editSetting({...noticeForm}).then(ok => {
-    if (ok) noticePopupShow.value = false
-  })
-}
 </script>
 
 <style scoped lang="scss">
@@ -909,34 +832,6 @@ function saveNoticePopup() {
     justify-content: center;
     align-items: center;
     gap: 5px;
-  }
-}
-
-.notice-form-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-
-  .notice-form-label {
-    font-size: 14px;
-    color: var(--el-text-color-secondary);
-    white-space: nowrap;
-    min-width: 48px;
-  }
-
-  .el-input, .el-input-number {
-    flex: 1;
-  }
-}
-
-.notice-form-grid {
-  display: grid;
-  grid-template-columns: 1fr 220px;
-  gap: 0 20px;
-
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
   }
 }
 

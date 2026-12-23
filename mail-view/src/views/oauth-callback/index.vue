@@ -93,7 +93,10 @@ function continueToApp() {
   navigating = true
   clearTimeout(redirectTimer)
   if (intent.value === 'bind') router.replace('/settings')
-  else window.location.replace('/inbox')
+  else {
+    try { sessionStorage.setItem('xi-mail:notice-login', '1') } catch {}
+    window.location.replace('/inbox')
+  }
 }
 async function retryAuthorization() {
   if (retrying.value) return

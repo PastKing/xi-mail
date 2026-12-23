@@ -29,14 +29,12 @@
     border-radius: 4px;
     padding: 28px 42px 46px;
     box-shadow: 0 4px 22px #42331633;
-    &::before {
-      content: '';
+    .letter-postage {
       position: absolute;
       top: 18px;
       right: 23px;
       width: 112px;
       height: 72px;
-      background: url('./postage.svg') center / contain no-repeat;
       rotate: 6deg;
     }
   }
@@ -66,6 +64,7 @@
     }
   }
   .wax-seal {
+    pointer-events: auto;
     z-index: 1;
     position: absolute;
     bottom: 14px;
@@ -92,7 +91,7 @@
     .envelope-pocket::after { clip-path: polygon(0 100%,0 calc(100% - 39px),50% calc(100% - 28px),100% calc(100% - 39px),100% 100%); }
     .wax-seal { width: 36px; height: 36px; bottom: 11px; }
     .auth-card { max-width: 470px; width: 90%; padding: 22px clamp(15px, 5vw, 26px) 36px; }
-    .auth-card::before { width: 82px; height: 52px; right: 12px; top: 12px; }
+    .auth-card .letter-postage { width: 82px; height: 52px; right: 12px; top: 12px; }
     .card-header { margin: 0 76px 14px 0; }
     .page-footer { margin-top: 46px; }
   }

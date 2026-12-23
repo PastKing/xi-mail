@@ -2,15 +2,19 @@ import app from '../hono/hono';
 import accountService from '../service/account-service';
 import result from '../model/result';
 import userContext from '../security/user-context';
-import {listFolders, updateFolders} from '../service/account-folder-service';
+import {listFolders, updateFolders, folderCandidates} from '../service/account-folder-service';
 
 app.get('/account/folders', async c => {
+	if (c.req.query('candidates') === '1') {
+		c.header('Cache-Control', 'no-store');
+		return c.json(result.ok(await folderCandidates(c.env.db, userContext.getUserId(c), c.req.query())));
+	}
 	return c.json(result.ok(await listFolders(c.env.db, userContext.getUserId(c))));
 });
 
 app.post('/account/folders', async c => {
-	await updateFolders(c.env.db, userContext.getUserId(c), await c.req.json());
-	return c.json(result.ok());
+	const updated = await updateFolders(c.env.db, userContext.getUserId(c), await c.req.json());
+	return c.json(result.ok(updated));
 });
 
 app.get('/account/list', async (c) => {

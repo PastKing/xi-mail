@@ -66,6 +66,15 @@ afterEach(() => { vi.restoreAllMocks(); sql.close(); });
 const users = params => userService.list(c, { num: 1, size: 15, status: -1, ...params });
 const mails = params => emailService.allList(c, { emailId: 0, size: 20, timeSort: 0, type: 'all', ...params });
 
+it.skipIf(!DatabaseSync)('offers mailbox creation only on unassigned mail without an active matching mailbox', async()=>{
+  insert('email',{email_id:6,user_id:0,account_id:0,type:0,status:7,is_del:0,to_email:'NewBox@example.com'});
+  insert('email',{email_id:7,user_id:0,account_id:0,type:0,status:7,is_del:0,to_email:'ALIAS@example.com'});
+  expect((await mails({})).list.filter(row=>row.canCreateMailbox).map(row=>row.emailId)).toEqual([6]);
+  expect((await emailService.allEmailLatest(c,{emailId:5})).filter(row=>row.canCreateMailbox).map(row=>row.emailId)).toEqual([6]);
+  insert('account',{account_id:2,user_id:2,email:'newbox@example.com',is_del:0});
+  expect((await mails({})).list.some(row=>row.canCreateMailbox)).toBe(false);
+});
+
 describe.skipIf(!DatabaseSync)('Admin sender address statistics',()=>{
   const statistics = params => senderStatistics(c,{type:'receive',...params});
   it('groups full sender addresses without merging display names, excluding drafts',async()=>{

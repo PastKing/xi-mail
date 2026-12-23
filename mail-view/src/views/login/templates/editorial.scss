@@ -33,7 +33,6 @@
     grid-area: 3 / 1;
     align-self: stretch;
     width: 100%;
-    background: url('./press.svg') center / contain no-repeat;
     border-right: 1px solid var(--auth-line);
   }
   .auth-card { grid-area: 3 / 2; max-width: 400px; width: 84%; padding: 10px 0; }
@@ -57,7 +56,10 @@
       time { flex: none; font-size: 12px; }
       .xi-brand-mark { display: none; }
     }
-    .editorial-print { height: clamp(80px, 15vh, 140px); background-size: cover; background-position: 50% 38%; border: 0; border-bottom: 1px solid var(--auth-line); }
+    .editorial-print {
+      height: clamp(80px, 15vh, 140px); border: 0; border-bottom: 1px solid var(--auth-line);
+      :deep(svg) { height: auto; top: 38%; translate: 0 -38%; }
+    }
     .auth-card { grid-area: 4 / 1; width: 100%; max-width: none; padding-top: 18px; }
     .card-heading h2 { font-size: 24px; }
     .page-footer { grid-row: 5; }

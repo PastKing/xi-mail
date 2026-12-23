@@ -12,7 +12,6 @@
     grid-area: 2 / 2;
     width: 93%;
     aspect-ratio: 1;
-    background: url('./composition.svg') center / contain no-repeat;
     transition: rotate .55s cubic-bezier(.2,.75,.25,1);
   }
   .card-wrapper:has(.is-register) .grid-print { rotate: 90deg; }

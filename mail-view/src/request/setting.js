@@ -23,6 +23,10 @@ export function clientConfig() {
     return http.get('/setting/clientConfig')
 }
 
+export function noticeUpdates(revision) {
+    return http.get('/setting/notices', {params:{revision}, noMsg:true})
+}
+
 export function setBackground(background) {
     return http.put('/setting/setBackground',{background})
 }

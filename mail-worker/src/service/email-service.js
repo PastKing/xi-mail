@@ -40,6 +40,15 @@ import starSchemaService from './star-schema-service';
 // QueenSMTP 的消息 id 存在 resend_email_id 字段，加前缀区分来源，避免和 Resend 的状态回调混淆
 const QUEEN_ID_PREFIX = 'queensmtp:';
 
+// Check mailbox availability only for unassigned deliveries. Old mail keeps its original delivery status.
+const adminMailColumns = {
+	...emailBriefColumns, userEmail: user.email,
+	canCreateMailbox: sql`CASE WHEN ${email.status} = ${emailConst.status.NOONE}
+		AND ${email.type} = 0 AND ${email.userId} = 0 AND ${email.accountId} = 0 AND ${email.isDel} = 0
+		THEN NOT EXISTS (SELECT 1 FROM account a WHERE a.email = ${email.toEmail} COLLATE NOCASE AND a.is_del=0)
+		ELSE 0 END`.mapWith(Boolean),
+};
+
 const emailService = {
 
 	async list(c, params, userId) {
@@ -802,7 +811,7 @@ const emailService = {
 		const cursorFilter = cursor ? (ascending ? gt(email.emailId, cursor) : lt(email.emailId, cursor)) : undefined;
 		const countQuery = db.select({ total: count() }).from(email);
 		if (params.userEmail) countQuery.leftJoin(user, eq(email.userId, user.userId));
-		const listQuery = db.select({ ...emailBriefColumns, userEmail: user.email })
+		const listQuery = db.select(adminMailColumns)
 			.from(email)
 			.leftJoin(user, eq(email.userId, user.userId))
 			.where(and(cursorFilter, ...filters))
@@ -843,7 +852,7 @@ const emailService = {
 
 		if (!hasAdminMailSearch(params)) await subWorkerService.syncAll(c);
 
-		let list = await orm(c).select({...emailBriefColumns, userEmail: user.email}).from(email)
+		let list = await orm(c).select(adminMailColumns).from(email)
 			.leftJoin(user, eq(email.userId, user.userId))
 			.where(
 				and(

@@ -42,7 +42,7 @@
     &.active { color: var(--auth-ink); background: transparent; box-shadow: none; border-bottom-color: var(--auth-focus); }
   }
   .fields { gap: 15px; }
-  .field { gap: 6px; label { color: var(--auth-ink); font-size: 12px; font-weight: 500; } }
+  .field { gap: 6px; label { color: var(--auth-ink); } }
   .input-main.standalone, .input-group {
     border: 1px solid var(--auth-line); background: var(--auth-fill); border-radius: 6px;
     &:focus-within { border-color: var(--auth-focus); box-shadow: 0 0 0 2px var(--auth-soft); }
@@ -50,8 +50,7 @@
   .input-main input { height: 42px; color: var(--auth-ink); font-size: 14px; &::placeholder { color: var(--auth-muted); opacity: .8; } }
   .input-icon { color: var(--auth-muted); }
   .input-suffix {
-    max-width: 54%; color: var(--auth-muted); border-left-color: var(--auth-line);
-    > span { overflow: hidden; text-overflow: ellipsis; }
+    color: var(--auth-muted); border-left-color: var(--auth-line);
   }
   .toggle-pwd { color: var(--auth-muted); }
   .primary-btn {

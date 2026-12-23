@@ -123,7 +123,7 @@ const activeItem = computed(() => {
   if (route.name === 'sys-setting-integration') {
     if (['tgBot','feishuBot','otherEmail','forwardingRules'].includes(anchor)) anchor = 'forwardingRules'
     else if (['signUpVerification','loginVerification','addEmailVerification'].includes(anchor)) anchor = 'signUpVerification'
-    else if (['noticeTitle','noticePopup','popUp'].includes(anchor)) anchor = 'noticePopup'
+    else if (['noticeTitle','noticePopup','popUp','noticeTimeline','announcement'].includes(anchor)) anchor = 'noticePopup'
     else if (['workersAi','aiModel','aiCodeEnable','s3Configuration','storageType',...ATTACHMENT_LIMIT_KEYS].includes(anchor)) anchor = 's3Configuration'
   }
   return items.find(item=>item.find && item.find === anchor) || items.find(item=>!item.find) || items[0] || null
