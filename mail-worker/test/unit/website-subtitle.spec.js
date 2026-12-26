@@ -8,6 +8,32 @@ import verifyRecordService from '../../src/service/verify-record-service';
 import r2Service from '../../src/service/r2-service';
 
 let db,c,values;
+describe('SMTPDog settings',()=>{
+ it('keeps scoped keys out of public and client settings, masks and removes them',async()=>{
+  vi.spyOn(verifyRecordService,'selectListByIP').mockResolvedValue([]);
+  vi.spyOn(r2Service,'storageType').mockResolvedValue('KV');
+  const update=key=>settingService.set(c,{smtpDogTokens:{'example.test':key}});
+  await settingService.set(c,{smtpDogTokens:{'example.test':'fixture-dog'},sendProviders:{'example.test':'smtpdog'}});
+  expect(db.prepare('SELECT send_providers FROM setting').get().send_providers).toBe('{"example.test":"smtpdog"}');
+  expect((await settingService.get(c)).smtpDogTokens).toEqual({'example.test':'******'});
+  for (const config of [await settingService.websiteConfig(c),await settingService.clientConfig(c)]) {
+   expect(config).not.toHaveProperty('smtpDogTokens');
+   expect(JSON.stringify(config)).not.toContain('fixture-dog');
+  }
+  await update('******');
+  expect((await settingService.sending(c)).smtpDogTokens['example.test']).toBe('fixture-dog');
+  await update('replacement');
+  expect((await settingService.sending(c)).smtpDogTokens['example.test']).toBe('replacement');
+  await update('');
+  expect((await settingService.sending(c)).smtpDogTokens).toEqual({});
+ });
+ it('rejects invalid SMTPDog settings before changing provider selection',async()=>{
+  for(const smtpDogTokens of [null,[],{'other.example':'key'},{'example.test':'key\r\nheader'}]){
+   await expect(settingService.set(c,{smtpDogTokens,sendProviders:{'example.test':'smtpdog'}})).rejects.toMatchObject({code:400});
+  }
+  expect(db.prepare('SELECT send_providers FROM setting').get().send_providers).toBeNull();
+ });
+});
 describe('website announcements',()=>{
  beforeEach(()=>{
   vi.spyOn(verifyRecordService,'selectListByIP').mockResolvedValue([]);

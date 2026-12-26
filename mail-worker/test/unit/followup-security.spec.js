@@ -17,6 +17,10 @@ import emailService from '../../src/service/email-service';
 import attService from '../../src/service/att-service';
 import settingService from '../../src/service/setting-service';
 import accountService from '../../src/service/account-service';
+import userService from '../../src/service/user-service';
+import roleService from '../../src/service/role-service';
+import aiService from '../../src/service/ai-service';
+import attachmentPolicyService from '../../src/service/attachment-policy-service';
 import subWorkerService from '../../src/service/sub-worker-service';
 import { email as receiveEmail } from '../../src/email/email';
 import subWorker from '../../../mail-worker-sub/src/index';
@@ -141,6 +145,56 @@ describe('Feishu email notifications', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ code: 19021, msg: secret }));
     await notifyFeishu(c, mail);
     expect(errorLog).toHaveBeenCalledWith('飞书邮件推送失败', { status: 200, code: 19021 });
+  });
+});
+
+describe('D1 daily write budget', () => {
+  const to = 'owner@owned.example';
+  const incoming = (body = 'Content-Type: text/plain\r\n\r\nHello') => ({
+    from: 'notice@external.example', to, headers: new Headers(), setReject: vi.fn(),
+    raw: new Response('From: notice@external.example\r\nTo: '+to+'\r\nSubject: Test\r\n'+body).body,
+  });
+  const changes = () => db.prepare('SELECT total_changes() AS n').get().n;
+  beforeEach(() => {
+    c.env.admin = to;
+    vi.spyOn(settingService, 'query').mockResolvedValue({receive:0,noRecipient:0,domainList:['@owned.example']});
+    vi.spyOn(accountService, 'selectByEmailIncludeDel').mockResolvedValue({email:to,accountId:1,userId:10});
+    vi.spyOn(userService, 'selectByIdIncludeDel').mockResolvedValue({email:to,userId:10});
+    vi.spyOn(aiService, 'extractCode').mockResolvedValue('012345');
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network disabled in fixture'));
+  });
+  it.each([true,false])('stores mail without files in one write (assigned: %s)', async assigned => {
+    if (!assigned) accountService.selectByEmailIncludeDel.mockResolvedValue(null);
+    const before = changes();
+    const msg = incoming();
+    await receiveEmail(msg,c.env,{});
+    expect(msg.setReject).not.toHaveBeenCalled();
+    expect(changes()-before).toBe(1);
+    expect(db.prepare('SELECT status,is_del,user_id,account_id,code FROM email WHERE email_id=2').get())
+      .toMatchObject({status:assigned ? 0 : 7,is_del:0,user_id:assigned ? 10 : 0,account_id:assigned ? 1 : 0,code:'012345'});
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+  it('keeps a message hidden until its attachments are stored',async()=>{
+    vi.spyOn(attachmentPolicyService,'assertAllowed').mockResolvedValue();
+    let pending;
+    const store = vi.spyOn(attService,'addAtt').mockImplementation(async (_,items)=>{
+      pending=db.prepare('SELECT status,is_del FROM email WHERE email_id=?').get(items[0].emailId);
+    });
+    const msg=incoming(['Content-Type: multipart/mixed; boundary=test','','--test','Content-Type: text/plain','','Hello',
+      '--test','Content-Disposition: attachment; filename="test.txt"','Content-Type: text/plain','','file','--test--',''].join('\r\n'));
+    await receiveEmail(msg,c.env,{});
+    expect(store).toHaveBeenCalledTimes(1);
+    expect(pending).toMatchObject({status:6,is_del:1});
+    expect(db.prepare('SELECT status,is_del FROM email WHERE email_id=2').get()).toMatchObject({status:0,is_del:0});
+  });
+  it('only resets nonzero daily counters, leaving other roles unchanged',async()=>{
+    vi.spyOn(roleService,'selectByIdsAndSendType').mockResolvedValue([{roleId:2}]);
+    db.exec("UPDATE user SET type=2,send_count=0; UPDATE user SET send_count=4 WHERE user_id=20; INSERT INTO user(user_id,type,send_count) VALUES(30,3,7)");
+    const before=changes();
+    await userService.resetDaySendCount(c);
+    await userService.resetDaySendCount(c);
+    expect(changes()-before).toBe(1);
+    expect(db.prepare('SELECT send_count FROM user ORDER BY user_id').all().map(row=>Number(row.send_count))).toEqual([0,0,7]);
   });
 });
 

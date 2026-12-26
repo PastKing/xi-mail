@@ -163,16 +163,18 @@ const accountService = {
 	},
 
 	async list(c, params, userId) {
+		if (String(params.keyword || '').trim().length > 512) throw new BizError(t('paramsError'), 400);
 		const rows = params.folderId == null || Number(params.folderId) < 0 ? await this.selectList(c, params, userId)
 			: await folderAccounts(c.env.db, userId, params);
+		if (!rows.length) return [];
 		const sendable = await this.sendableChecker(c, userId);
 		return rows.map(row => ({ ...row, canSend: sendable(row.email) }));
 	},
 
 	// 判断邮箱能否给站外发件：域名配置了发件服务，且用户等级允许对外发件和使用该域名
 	async sendableChecker(c, userId) {
-		const [{ resendTokens = {}, queenTokens = {}, sendflareTokens = {}, sendProviders = {}, domainList = [] }, userRow] = await Promise.all([
-			settingService.query(c),
+		const [{ resendTokens = {}, queenTokens = {}, sendflareTokens = {}, smtpDogTokens, sendProviders = {}, domainList = [] }, userRow] = await Promise.all([
+			settingService.sending(c),
 			userService.selectById(c, userId),
 		]);
 		const isAdmin = userRow?.email === c.env.admin;
@@ -185,7 +187,9 @@ const accountService = {
 		return email => {
 			const domain = emailUtils.getDomain(email || '');
 			const cloudflareEnabled = sendProviders[domain] === 'cloudflare' && typeof c.env.EMAIL?.send === 'function';
-			if (!domainList.includes('@' + domain) || (!resendTokens[domain] && !queenTokens[domain] && !sendflareTokens[domain] && !cloudflareEnabled)) return false;
+			if (!domainList.includes('@' + domain)) return false;
+			if (sendProviders[domain] === 'smtpdog' && !smtpDogTokens[domain]) return false;
+			if (!resendTokens[domain] && !queenTokens[domain] && !sendflareTokens[domain] && !smtpDogTokens[domain] && !cloudflareEnabled) return false;
 			return isAdmin || roleService.hasAvailDomainPerm(roleRow.availDomain || '', email);
 		};
 	},
@@ -193,14 +197,11 @@ const accountService = {
 	selectList(c, params, userId) {
 
 		let { accountId, size, lastSort } = params;
+		const keyword = String(params.keyword || '').trim();
 
 		accountId = Number(accountId);
-		size = Number(size);
+		size = Math.min(100, Math.max(1, Math.floor(Number(size) || 100)));
 		lastSort = Number(lastSort);
-
-		if (size > 100) {
-			size = 100;
-		}
 
 		if (!accountId) {
 			accountId = 0;
@@ -214,6 +215,8 @@ const accountService = {
 			and(
 				eq(account.userId, userId),
 				eq(account.isDel, isDel.NORMAL),
+				keyword ? or(sql`instr(lower(${account.email}), lower(${keyword})) > 0`,
+					sql`instr(lower(${account.name}), lower(${keyword})) > 0`) : undefined,
 					or(
 						lt(account.sort, lastSort),
 						and(
@@ -273,18 +276,16 @@ const accountService = {
 		await orm(c).delete(account).where(inList(account.userId,userIds)).run();
 	},
 
-	async selectUserAccountCountList(c, userIds, del = isDel.NORMAL) {
+	async selectUserAccountCountList(c, userIds) {
 		const result = await orm(c)
 			.select({
 				userId: account.userId,
+				deleted: account.isDel,
 				count: count(account.accountId)
 			})
 			.from(account)
-			.where(and(
-				inList(account.userId, userIds),
-				eq(account.isDel, del)
-			))
-			.groupBy(account.userId)
+			.where(inList(account.userId, userIds))
+			.groupBy(account.userId, account.isDel)
 		return result;
 	},
 

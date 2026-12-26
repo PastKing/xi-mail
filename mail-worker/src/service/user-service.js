@@ -2,6 +2,7 @@ import { inList } from '../lib/d1-list';
 import BizError from '../error/biz-error';
 import accountService from './account-service';
 import accountEntity from '../entity/account';
+import { isEmailSearch } from './mail-filter-service';
 import settingService from './setting-service';
 import orm from '../entity/orm';
 import user from '../entity/user';
@@ -227,20 +228,16 @@ const userService = {
 
 		const conditions = userFilterConditions(c, params);
 
-		if (email) {
-			const search = String(email).trim();
+		const search = String(email || '').trim();
+		if (search) {
 			if (search.length > 512) throw new BizError(t('paramsError'));
-			const exactEmail = search.length <= 320 && /^[^\s@]+@[^\s@]+$/.test(search);
-			const accountMatch = orm(c).select({ one: sql`1` }).from(accountEntity).where(and(
-				eq(accountEntity.userId, user.userId),
-				exactEmail ? sql`${accountEntity.email} COLLATE NOCASE = ${search}` : sql`instr(lower(${accountEntity.email}), lower(${search})) > 0`
-			));
-			conditions.push(or(
-				exactEmail ? sql`${user.email} COLLATE NOCASE = ${search}` : sql`instr(lower(${user.email}), lower(${search})) > 0`,
-				exists(accountMatch)
-			));
+			const matches = column => isEmailSearch(search)
+				? sql`${column} COLLATE NOCASE = ${search}`
+				: sql`instr(lower(${column}), lower(${search})) > 0`;
+			// Evaluate matching aliases once instead of scanning them for each user.
+			const owners = orm(c).select({ id: accountEntity.userId }).from(accountEntity).where(matches(accountEntity.email));
+			conditions.push(or(matches(user.email), inArray(user.userId, owners)));
 		}
-
 
 		const { password: _password, salt: _salt, ...listColumns } = getTableColumns(user);
 		const query = orm(c).select(listColumns).from(user)
@@ -257,34 +254,22 @@ const userService = {
 			query.orderBy(desc(user.userId));
 		}
 
-		const list = await query.limit(size).offset(num);
-
-		const { total } = await orm(c)
-			.select({ total: count() })
-			.from(user)
-			.where(and(...conditions)).get();
+		const list = await query.limit(num === 0 ? size + 1 : size).offset(num);
+		const complete = num === 0 && list.length <= size;
+		if (list.length > size) list.pop();
+		const total = complete ? list.length : (await orm(c)
+			.select({ total: count() }).from(user).where(and(...conditions)).get()).total;
+		if (!list.length) return { list, total };
 		const userIds = list.map(user => user.userId);
-		const bindings = await oauthBindingService.listByUserIds(c, userIds);
-
 		const types = [...new Set(list.map(user => user.type))];
-
-		const [emailCounts, delEmailCounts, sendCounts, delSendCounts, accountCounts, delAccountCounts, roleList] = await Promise.all([
-			emailService.selectUserEmailCountList(c, userIds, emailConst.type.RECEIVE),
-			emailService.selectUserEmailCountList(c, userIds, emailConst.type.RECEIVE, isDel.DELETE),
-			emailService.selectUserEmailCountList(c, userIds, emailConst.type.SEND),
-			emailService.selectUserEmailCountList(c, userIds, emailConst.type.SEND, isDel.DELETE),
+		const [bindings, mailCounts, accountCounts, roleList] = await Promise.all([
+			oauthBindingService.listByUserIds(c, userIds),
+			emailService.selectUserEmailCountList(c, userIds),
 			accountService.selectUserAccountCountList(c, userIds),
-			accountService.selectUserAccountCountList(c, userIds, isDel.DELETE),
 			roleService.selectByIdsHasPermKey(c, types,'email:send')
 		]);
-
-		const receiveMap = Object.fromEntries(emailCounts.map(item => [item.userId, item.count]));
-		const sendMap = Object.fromEntries(sendCounts.map(item => [item.userId, item.count]));
-		const accountMap = Object.fromEntries(accountCounts.map(item => [item.userId, item.count]));
-
-		const delReceiveMap = Object.fromEntries(delEmailCounts.map(item => [item.userId, item.count]));
-		const delSendMap = Object.fromEntries(delSendCounts.map(item => [item.userId, item.count]));
-		const delAccountMap = Object.fromEntries(delAccountCounts.map(item => [item.userId, item.count]));
+		const mailTotals = new Map(mailCounts.map(row => [`${row.userId}:${row.type}:${row.deleted}`, row.count]));
+		const accountTotals = new Map(accountCounts.map(row => [`${row.userId}:${row.deleted}`, row.count]));
 
 		for (const user of list) {
 
@@ -292,13 +277,13 @@ const userService = {
 			user.oauthBindings = OAUTH_PROVIDERS.flatMap(provider => bindings.filter(binding => binding.userId === userId && binding.provider === provider.id)
 				.map(({ provider, displayName, createTime }) => ({ provider, displayName, createTime })));
 
-			user.receiveEmailCount = receiveMap[userId] || 0;
-			user.sendEmailCount = sendMap[userId] || 0;
-			user.accountCount = accountMap[userId] || 0;
-
-			user.delReceiveEmailCount = delReceiveMap[userId] || 0;
-			user.delSendEmailCount = delSendMap[userId] || 0;
-			user.delAccountCount = delAccountMap[userId] || 0;
+			const mailCount = (type, deleted) => mailTotals.get(`${userId}:${type}:${deleted}`) || 0;
+			user.receiveEmailCount = mailCount(emailConst.type.RECEIVE, isDel.NORMAL);
+			user.sendEmailCount = mailCount(emailConst.type.SEND, isDel.NORMAL);
+			user.accountCount = accountTotals.get(`${userId}:${isDel.NORMAL}`) || 0;
+			user.delReceiveEmailCount = mailCount(emailConst.type.RECEIVE, isDel.DELETE);
+			user.delSendEmailCount = mailCount(emailConst.type.SEND, isDel.DELETE);
+			user.delAccountCount = accountTotals.get(`${userId}:${isDel.DELETE}`) || 0;
 
 			const roleIndex = roleList.findIndex(roleRow => user.type === roleRow.roleId);
 			let sendAction = {};
@@ -462,7 +447,11 @@ const userService = {
 	async resetDaySendCount(c) {
 		const roleList = await roleService.selectByIdsAndSendType(c, 'email:send', roleConst.sendType.DAY);
 		const roleIds = roleList.map(action => action.roleId);
-		await orm(c).update(user).set({ sendCount: 0 }).where(inList(user.type, roleIds)).run();
+		if (!roleIds.length) return;
+		await orm(c).update(user).set({ sendCount: 0 }).where(and(
+			inList(user.type, roleIds),
+			sql`CAST(${user.sendCount} AS NUMERIC) IS NOT 0`
+		)).run();
 	},
 
 	async resetSendCount(c, params) {

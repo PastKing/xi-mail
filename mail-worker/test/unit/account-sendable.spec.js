@@ -5,7 +5,7 @@ import userService from '../../src/service/user-service';
 import roleService from '../../src/service/role-service';
 import {writeRoleDomainPolicy} from '../../src/service/role-domain-policy';
 
-const c = { env: { admin: 'admin@a.com' } };
+const c = { env: { admin: 'admin@a.com', kv: { get: async () => ({ 'dog.example': 'fixture' }) } } };
 
 function mock({ user, role, sendProviders = {}, domainList = ['@a.com', '@q.com', '@sf.com'] }) {
 	vi.spyOn(settingService, 'query').mockResolvedValue({
@@ -20,6 +20,13 @@ function mock({ user, role, sendProviders = {}, domainList = ['@a.com', '@q.com'
 }
 
 describe('accountService.sendableChecker', () => {
+	it('SMTPDog 只允许有域名权限的用户发件', async () => {
+		const role = { sendType: 'day', availDomain: 'dog.example' };
+		mock({ user: { email: 'user@a.com', type: 2 }, role, domainList: ['@dog.example'] });
+		expect((await accountService.sendableChecker(c, 1))('me@dog.example')).toBe(true);
+		role.availDomain = 'a.com';
+		expect((await accountService.sendableChecker(c, 1))('me@dog.example')).toBe(false);
+	});
 	afterEach(() => { delete c.env.EMAIL; vi.restoreAllMocks(); });
 
 	it('管理员：只要域名配置了 Resend 或 QueenSMTP 就能发', async () => {

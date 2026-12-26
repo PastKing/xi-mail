@@ -21,5 +21,5 @@ export function allEmailBatchDelete(params) {
 }
 
 export function allEmailLatest(emailId, filters = {}) {
-    return http.get('/allEmail/latest', {params: {...filters, emailId}, noMsg: true, timeout: 35 * 1000})
+    return http.get('/allEmail/latest', {params: {...filters, emailId, poll: 1}, noMsg: true, timeout: 35 * 1000})
 }

@@ -27,6 +27,17 @@ beforeEach(()=>{
 afterEach(()=>db.close());
 
 describe('personal mailbox folders',()=>{
+	it('applies literal mailbox search inside the selected folder and unfiled mailboxes',async()=>{
+		await updateFolders(adapter,10,{action:'create',name:'A'});
+		await updateFolders(adapter,10,{action:'move',accountId:1,folderId:1});
+		db.exec("UPDATE account SET name='QA_%' WHERE account_id=1");
+		const matches=async(folderId,keyword)=>(await folderAccounts(adapter,10,{folderId,keyword})).map(a=>a.accountId);
+		expect(await matches(1,' qa_% ')).toEqual([1]);
+		expect(await matches(0,'qa_%')).toEqual([]);
+		expect(await matches(0,'B@EXAM')).toEqual([2]);
+		expect(await matches(0,'c@')).toEqual([]);
+		expect(await matches(1,'b@')).toEqual([]);
+	});
 	it('pages the picker across the whole selected folder, excluding foreign and deleted mailboxes',async()=>{
 		await updateFolders(adapter,10,{action:'create',name:'A'});
 		await updateFolders(adapter,10,{action:'move',accountId:1,folderId:1});

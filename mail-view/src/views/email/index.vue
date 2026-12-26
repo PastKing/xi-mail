@@ -48,7 +48,7 @@ const accountStore = useAccountStore();
 const settingStore = useSettingStore();
 const scroll = ref({})
 const searchFilters = ref({});
-function applySearch() { existIds.clear(); scroll.value.refreshList?.(); }
+function applySearch() { scroll.value.refreshList?.(); }
 let disposed = false;
 onUnmounted(() => { disposed = true; });
 const params = reactive({
@@ -82,7 +82,6 @@ function jumpContent(email) {
   router.push('/message')
 }
 
-const existIds = new Set();
 
 function notifyOpen() {
   return settingStore.settings.newEmailNotify === 0
@@ -111,46 +110,23 @@ async function latest() {
       }
     }
 
-    const latestId = scroll.value.latestEmail?.emailId
+    const snapshot = scroll.value?.latestEmail
+    if (!snapshot) continue
 
     if (!scroll.value.firstLoad && autoRefresh > 1) {
       try {
         const accountId = accountStore.currentAccountId
-        const allReceive = scroll.value.latestEmail?.allReceive
+        const allReceive = snapshot.allReceive
         const curTimeSort = params.timeSort
         const filters = { ...searchFilters.value }, filterKey = JSON.stringify(filters);
-        let list = []
+        if (accountId !== snapshot.reqAccountId) continue
+        const result = await emailLatest(snapshot.emailId, accountId, allReceive, filters)
+        if (disposed || filterKey !== JSON.stringify(searchFilters.value) || accountId !== accountStore.currentAccountId ||
+          params.timeSort !== curTimeSort || allReceive !== accountStore.currentAccount?.allReceive) continue
 
-        //确保发起请求时最后一个邮件是当前账号的,或者
-        if (accountId === scroll.value.latestEmail?.reqAccountId) {
-          list = await emailLatest(latestId, accountId, allReceive, filters);
-        }
-
-        //确保请求回来后，账号没有切换，时间排序没有改变，全部邮件类型没变
-        if (!disposed && filterKey === JSON.stringify(searchFilters.value) && accountId === accountStore.currentAccountId && params.timeSort === curTimeSort && allReceive === accountStore.currentAccount?.allReceive) {
-          if (list.length > 0) {
-
-            for (let email of list) {
-
-              email.reqAccountId = accountId;
-              email.allReceive = allReceive;
-
-              if (!existIds.has(email.emailId)) {
-
-                existIds.add(email.emailId)
-                scroll.value.addItem(email)
-
-                if (notifyOpen()) {
-                  notifyNewEmail(email, { onClick: () => jumpContent(email) })
-                }
-
-                await sleep(50)
-              }
-
-            }
-
-          }
-
+        const added = scroll.value.applyPoll(snapshot, result)
+        if (notifyOpen()) {
+          for (const email of added) notifyNewEmail(email, { onClick: () => jumpContent(email) })
         }
       } catch (e) {
         if (e.code === 401 || e.code === 403) {

@@ -79,7 +79,7 @@
 .sys-setting .settings-entry strong { display:block; font-size:13px; font-weight:500; }
 .settings-release-hint { display:inline-flex; align-items:center; gap:5px; max-width:100%; margin-inline-start:8px; padding:4px 9px; border:1px solid var(--el-color-primary-light-7); border-radius:6px; background:var(--el-color-primary-light-9); color:var(--el-color-primary); font-size:12px; line-height:1.35; font-weight:600; vertical-align:middle; white-space:normal; }
 .settings-release-hint svg { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
-.settings-release-hint.is-ahead, .settings-release-hint.is-unavailable { border-color:var(--el-color-warning-light-5); background:var(--el-color-warning-light-9); color:var(--el-color-warning-dark-2); }
+.settings-release-hint.is-ahead { border-color:var(--el-color-warning-light-5); background:var(--el-color-warning-light-9); color:var(--el-color-warning-dark-2); }
 .sys-setting .settings-entry small { display:block; margin-top:2px; color:var(--el-text-color-secondary); font-size:12px; }
 .sys-setting .settings-entry > svg { flex-shrink:0; color:var(--el-text-color-placeholder); }
 .sys-setting .settings-entry-arrow.expanded { transform:rotate(90deg); }
@@ -411,19 +411,24 @@
 }
 
 .sending-services-dialog.el-dialog {
-  width: min(740px, calc(100% - 32px));
+  width: min(780px, calc(100% - 24px));
   margin-top: min(8dvh, 64px);
   max-height: calc(100dvh - min(8dvh, 64px) - 16px);
   display:flex;
   flex-direction:column;
-  .el-dialog__header { flex-shrink:0; }
-  .el-dialog__body { min-height:0; overflow-y:auto; }
-  &:not(.is-editing) .el-dialog__body { display:flex; flex-direction:column; }
+  .el-dialog__header { flex-shrink:0; padding-bottom:14px; }
+  .el-dialog__body { min-height:0; overflow-y:auto; display:flex; flex-direction:column; }
   .provider-toolbar, .provider-list-footer { flex-shrink:0; }
   .provider-domain-list { min-height:0; }
 }
-.sending-services-dialog.is-editing.el-dialog {
-  width: min(480px, calc(100% - 32px));
+.provider-route-popper .el-select-dropdown { min-width: 190px; }
+@media (max-width: 650px), (max-height: 520px) {
+  .sending-services-dialog.el-dialog {
+    padding: 12px 14px;
+    margin-block: 12px;
+    max-height: calc(100dvh - 24px);
+    .el-dialog__header { padding-bottom: 10px; }
+  }
 }
 
 /* Default dialog width; wider dialogs opt out by omitting this class. */

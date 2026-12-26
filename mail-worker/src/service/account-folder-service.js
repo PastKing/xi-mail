@@ -140,7 +140,9 @@ export async function updateFolders(db, userId, data) {
 export async function folderAccounts(db,userId,params) {
 	const folderId = Number(params.folderId);
 	if (!Number.isSafeInteger(folderId) || folderId<0) fail();
-	const size = Math.min(100,Math.max(1,Number(params.size)||100));
+	const size = Math.min(100,Math.max(1,Math.floor(Number(params.size)||100)));
+	const keyword = String(params.keyword || '').trim();
+	const search = keyword ? 'AND (instr(lower(a.email),lower(?))>0 OR instr(lower(a.name),lower(?))>0)' : '';
 	const cursor = Number(params.accountId)||0;
 	const position = Number(params.folderPosition)||0;
 	const sort = params.lastSort == null ? 9999999999 : Number(params.lastSort);
@@ -149,10 +151,12 @@ export async function folderAccounts(db,userId,params) {
 	const sql = folderId ? `SELECT ${columns},m.position AS folderPosition FROM account_folder_member m
 		JOIN account a ON a.account_id=m.account_id AND a.user_id=m.user_id
 		WHERE m.user_id=? AND a.is_del=0 AND m.folder_id=? AND (m.position,a.account_id)>(?,?)
-		ORDER BY m.position,a.account_id LIMIT ?` :
+		${search} ORDER BY m.position,a.account_id LIMIT ?` :
 		`SELECT ${columns} FROM account a WHERE a.user_id=? AND a.is_del=0 AND NOT EXISTS
 		(SELECT 1 FROM account_folder_member m WHERE m.user_id=a.user_id AND m.account_id=a.account_id)
-		AND (a.sort<? OR (a.sort=? AND a.account_id>?)) ORDER BY a.sort DESC,a.account_id LIMIT ?`;
-	const args = folderId ? [userId,folderId,position,cursor,size] : [userId,sort,sort,cursor,size];
+		AND (a.sort<? OR (a.sort=? AND a.account_id>?)) ${search} ORDER BY a.sort DESC,a.account_id LIMIT ?`;
+	const args = folderId ? [userId,folderId,position,cursor] : [userId,sort,sort,cursor];
+	if (keyword) args.push(keyword, keyword);
+	args.push(size);
 	return withSchema(db, async () => (await db.prepare(sql).bind(...args).all()).results);
 }

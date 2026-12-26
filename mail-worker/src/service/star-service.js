@@ -5,7 +5,9 @@ import emailService from './email-service';
 import BizError from '../error/biz-error';
 import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import email from '../entity/email';
-import { emailBriefColumns } from '../lib/email-list-columns';
+import { emailBriefColumns, applyMailPreviews } from '../lib/email-list-columns';
+import { readMailList } from '../lib/mail-list-read';
+import { ensureMailIndexes } from './mail-index-service';
 import { isDel } from '../const/entity-const';
 import { t } from '../i18n/i18n'
 import starSchemaService from './star-schema-service';
@@ -35,6 +37,7 @@ const starService = {
 	},
 
 	async list(c, params, userId) {
+		await ensureMailIndexes(c);
 		await starSchemaService.ensure(c);
 		let { emailId, size } = params;
 		emailId = Number(emailId);
@@ -44,7 +47,7 @@ const starService = {
 			emailId = 9999999999;
 		}
 
-		const list = await orm(c).select({
+		const list = await readMailList(orm(c).select({
 			isStar: sql`1`.as('isStar'),
 			starId: star.starId,
 			...emailBriefColumns
@@ -57,10 +60,9 @@ const starService = {
 					eq(email.isDel, isDel.NORMAL),
 					lt(star.emailId, emailId)))
 			.orderBy(desc(star.emailId))
-			.limit(size)
-			.all();
+			.limit(size));
 
-		await emailService.emailAddAtt(c, list);
+		applyMailPreviews(list);
 
 		return { list };
 	},

@@ -1241,13 +1241,14 @@ function changeLoginSort() {
 }
 
 function numChange(num) {
+  if (params.num === num) return
   params.num = num
   getUserList()
 }
 
 function sizeChange(size) {
   params.size = size
-  getUserList()
+  search()
 }
 
 function getUserList(loading = true) {

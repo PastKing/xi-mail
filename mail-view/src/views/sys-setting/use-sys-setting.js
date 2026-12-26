@@ -9,7 +9,7 @@ import i18n from "@/i18n/index.js";
 import { OAUTH_PROVIDERS } from '@/config/oauth-providers.js';
 import {applyColorTheme} from '@/utils/color-theme.js';
 
-export const SYS_SETTING_VERSION = 'v3.6.22'
+export const SYS_SETTING_VERSION = 'v3.6.23'
 
 let context = null
 
@@ -89,6 +89,7 @@ function createContext() {
     delete settingForm.resendTokens
     delete settingForm.queenTokens
     delete settingForm.sendflareTokens
+    delete settingForm.smtpDogTokens
     delete settingForm.sendProviders
     delete settingForm.hasR2
     delete settingForm.objectProxyBase

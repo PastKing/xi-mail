@@ -7,8 +7,10 @@
           <div class="profile-layout">
             <div class="profile-identity">
               <div class="setting-avatar">
-                <UserAvatar :seed="avatarSeed" :size="58" />
-                <button type="button" class="avatar-shuffle" :aria-label="$t('avatarShuffle')" :title="$t('avatarShuffleHint')" @click="shuffleAvatar"><Icon icon="mingcute:refresh-2-line" width="14" height="14" /></button>
+                <button type="button" class="avatar-open" :title="$t('avatarEdit')" :aria-label="$t('avatarEdit')" @click="avatarEditor.open()">
+                  <UserAvatar :avatar="avatar" :size="58" />
+                  <span><Icon icon="mingcute:edit-2-line" width="18" /></span>
+                </button>
               </div>
               <div class="profile-name">
                 <span v-if="setNameShow" class="edit-name-input">
@@ -71,6 +73,7 @@
         </div>
       </div>
     </div>
+    <AvatarEditor ref="avatarEditor" :key="owner" :avatar="avatar" :original="original" :generate="generate" @save="saveAvatar" />
     <el-dialog v-model="pwdShow" :title="$t('changePassword')" width="340">
       <div class="update-pwd">
         <el-input type="password" :placeholder="$t('oldPassword')" v-model="form.oldPwd" autocomplete="off"/>
@@ -86,6 +89,7 @@
 import {computed, reactive, ref, defineOptions, onMounted} from 'vue'
 import {Icon} from "@iconify/vue";
 import UserAvatar from '@/components/UserAvatar.vue';
+import AvatarEditor from './AvatarEditor.vue';
 import {useAvatarPreference} from '@/composables/useAvatarPreference.js';
 import {resetPassword, userDelete} from "@/request/my.js";
 import {isStrongPassword} from '@/utils/password.js';
@@ -106,7 +110,8 @@ const { t } = useI18n()
 const accountStore = useAccountStore()
 const userStore = useUserStore();
 const serverStore = useServerStore();
-const { seed: avatarSeed, shuffle: shuffleAvatar } = useAvatarPreference();
+const { avatar, owner, original, generate, save: saveAvatar } = useAvatarPreference();
+const avatarEditor = ref(null);
 const setPwdLoading = ref(false)
 const setNameShow = ref(false)
 const accountName = ref(null)
@@ -284,11 +289,11 @@ function submitPwd() {
   .container { min-width: 0; padding: 18px; border: 1px solid var(--el-border-color-lighter); border-radius: 12px; background: var(--el-bg-color); font-size: 13px; display: grid; align-content: start; gap: 14px; }
   .profile-layout { display:grid; gap:14px; }
   .profile-identity { min-width:0; display:grid; grid-template-columns:64px minmax(0,1fr); align-items:center; column-gap:22px; padding-bottom:14px; border-bottom:1px solid var(--el-border-color-lighter); }
-  .setting-avatar { position:relative; grid-row:1 / span 2; width:64px; height:64px; display:grid; place-items:center; }
+  .setting-avatar { grid-row:1 / span 2; width:64px; height:64px; display:grid; place-items:center; }
   .setting-avatar :deep(.user-avatar) { border-radius:50%; }
-  .avatar-shuffle { position:absolute; right:0; bottom:0; display:grid; place-items:center; width:24px; height:24px; padding:0; border:1px solid var(--el-border-color-light); border-radius:50%; background:var(--el-bg-color-overlay); color:var(--el-text-color-secondary); cursor:pointer; transition:color .15s,border-color .15s,background .15s; }
-  .avatar-shuffle:hover { color:var(--el-color-primary); border-color:var(--el-color-primary); background:var(--el-color-primary-light-9); }
-  .avatar-shuffle:focus-visible { outline:2px solid var(--el-color-primary); outline-offset:2px; }
+  .avatar-open { position:relative; display:block; border-radius:50%; cursor:pointer; }
+  .avatar-open span { position:absolute; inset:0; display:grid; place-items:center; border-radius:50%; background:#0005; color:white; opacity:0; transition:opacity .15s; }
+  .avatar-open:hover span, .avatar-open:focus-visible span { opacity:1; }
   .profile-name { min-width:0; align-self:end; margin-bottom:4px; color:var(--el-text-color-primary); font-size:15px; line-height:1.4; }
   .profile-email { min-width:0; max-width:100%; justify-self:start; align-self:start; padding:0; border:0; background:transparent; color:var(--el-text-color-secondary); font-size:12px; line-height:1.5; text-align:left; cursor:pointer; }
   .profile-details { min-width:0; display:grid; gap:10px; }

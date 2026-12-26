@@ -151,144 +151,154 @@
     </div>
     <el-dialog
       class="sys-setting-dialog sending-services-dialog"
-      :class="{'is-editing': tokenDialogShow}"
       v-model="providerDialogShow"
-      :title="tokenDialogShow ? t(tokenForm.existing ? 'sendingEdit' : 'sendingAdd') : t('sendProvider')"
+      :title="t('sendProvider')"
       :close-on-click-modal="false"
       :before-close="closeProviderManager"
       @closed="resetProviderManager"
     >
-      <template v-if="!tokenDialogShow">
       <div class="provider-toolbar">
-        <el-input v-model="providerSearch" clearable :placeholder="t('sendingSearch')" :aria-label="t('sendingSearch')">
+        <el-input v-model="providerSearch" :disabled="editorOpen" clearable :placeholder="t('sendingSearch')" :aria-label="t('sendingSearch')">
           <template #prefix><Icon icon="mingcute:search-line" width="16" /></template>
         </el-input>
-        <el-button type="primary" @click="openTokenForm()"
-          ><Icon icon="mingcute:add-line" width="18" />{{
-            t('sendingAdd')
-          }}</el-button
-        >
+        <el-button type="primary" :aria-label="t('sendingAdd')" :title="t('sendingAdd')" :disabled="settingLoading" @click="openTokenForm()">
+          <Icon icon="mingcute:add-line" width="18" /><span class="provider-add-label">{{ t('sendingAdd') }}</span>
+        </el-button>
       </div>
-      <el-empty
-        v-if="!filteredProviderDomains.length"
-        :description="t(providerDomains.length ? 'sendingNoMatches' : 'sendProviderEmpty')"
-        :image-size="72"
-      />
-      <div v-else class="provider-domain-list">
-        <article
-          v-for="row in pagedProviderDomains"
-          :key="row.domain"
-          class="provider-domain-row"
-        >
-          <div class="provider-domain-info">
-            <strong :title="row.domain">{{ row.domain }}</strong>
+      <div ref="providerList" class="provider-domain-list">
+        <div v-if="pagedProviderDomains.length" class="provider-head" aria-hidden="true">
+          <span>{{ t('domain') }}</span>
+          <span>{{ t('sendingConfigured') }}</span>
+          <span>{{ t('sendingDefault') }}</span>
+        </div>
+        <template v-for="row in displayedRows" :key="row?.domain || 'new'">
+          <article v-if="row" class="provider-domain-row" :class="{ 'has-editor': editorOpen && editorDomain === row.domain }">
+            <strong class="provider-domain-name" :title="row.domain">{{ row.domain }}</strong>
             <div class="provider-credentials">
               <el-button
                 v-for="provider in row.providers"
                 :key="provider.id"
                 :class="{'is-default-provider': effectiveProvider(row) === provider.id}"
+                :aria-pressed="editorOpen && editorDomain === row.domain && tokenForm.originalService === provider.id"
+                :title="t('sendingEdit') + ' · ' + provider.name"
                 :disabled="settingLoading"
                 @click="openTokenForm(provider.id, row.domain)"
-                ><span class="provider-dot" :data-provider="provider.id" aria-hidden="true"></span>{{ provider.name
-                }}<Icon icon="mingcute:edit-2-line" width="15"
-              /></el-button>
-              <el-tooltip :content="t('sendingAddForDomain')" :trigger-keys="[]">
-                <button type="button" class="xi-icon-button provider-add" :aria-label="t('sendingAddForDomain') + ' ' + row.domain" :disabled="settingLoading" @click="openTokenForm('',row.domain)"><Icon icon="mingcute:add-line" width="16" /></button>
+              >
+                <span class="provider-dot" :data-provider="provider.id" aria-hidden="true"></span>
+                {{ provider.name }}
+                <Icon class="provider-edit-icon" icon="mingcute:edit-2-line" width="13" aria-hidden="true" />
+              </el-button>
+              <el-tooltip v-if="canAddProvider(row)" :content="t('sendingAddForDomain')" :trigger-keys="[]">
+                <button type="button" class="xi-icon-button provider-add" :aria-label="t('sendingAddForDomain') + ' ' + row.domain" :disabled="settingLoading" @click="openTokenForm('',row.domain)">
+                  <Icon icon="mingcute:add-line" width="16" />
+                </button>
               </el-tooltip>
             </div>
+            <div class="provider-routing" :title="t('sendingDefault')">
+              <el-select
+                :model-value="row.value"
+                :empty-values="[null, undefined]"
+                :aria-label="t('sendingDefault') + ' ' + row.domain"
+                :disabled="settingLoading || editorOpen"
+                popper-class="sys-setting-popper provider-route-popper"
+                @change="value => editSetting({ sendProviders: { [row.domain]: value } })"
+              >
+                <template #label="{ label }">
+                  <span class="provider-route-full">{{ label }}</span>
+                  <span class="provider-route-brief">{{ t(row.value ? 'sendingManual' : 'sendProviderAuto') }}</span>
+                </template>
+                <el-option :label="t('sendingAutoChannel', { service: automaticProvider(row) })" value="" />
+                <el-option
+                  v-for="provider in routeProviders(row)"
+                  :key="provider.id"
+                  :label="provider.name"
+                  :value="provider.id"
+                  :aria-description="provider.recommended ? t('sendingRecommended') : undefined"
+                >
+                  {{ provider.name }}<small v-if="provider.recommended" class="provider-recommended" aria-hidden="true">{{ t('sendingRecommended') }}</small>
+                </el-option>
+              </el-select>
+            </div>
+            <small v-if="row.value === 'cloudflare' && !setting.cloudflareEmailAvailable" class="provider-unavailable">{{ t('cloudflareEmailUnavailable') }}</small>
+          </article>
+          <div v-if="editorOpen && (row?.domain || '') === editorDomain"
+            class="provider-editor" role="group" :aria-label="editorTitle">
+            <el-form label-position="top" @submit.prevent="saveToken">
+              <el-form-item :label="t('sendingService')"
+                ><el-select
+                  v-model="tokenForm.service"
+                  @change="tokenForm.token = ''"
+                  :aria-label="t('sendingService')"
+                  :disabled="!!tokenAction"
+                  popper-class="sys-setting-popper"
+                >
+                  <el-option
+                    v-for="provider in providerOptions"
+                    :key="provider.id"
+                    :label="provider.name"
+                    :value="provider.id"
+                    :aria-description="provider.recommended ? t('sendingRecommended') : undefined"
+                    :disabled="provider.id === 'cloudflare' && !setting.cloudflareEmailAvailable"
+                  >
+                    {{ provider.name }}<small v-if="provider.recommended" class="provider-recommended" aria-hidden="true">{{ t('sendingRecommended') }}</small>
+                  </el-option>
+                </el-select>
+              </el-form-item>
+              <el-form-item v-if="!editorDomain" :label="t('domain')"
+                ><el-select
+                  v-model="tokenForm.domain"
+                  :aria-label="t('domain')"
+                  filterable
+                  :disabled="!!tokenAction"
+                  popper-class="sys-setting-popper"
+                  ><el-option
+                    v-for="domain in availableDomains"
+                    :key="domain"
+                    :label="domain"
+                    :value="domain" /></el-select
+              ></el-form-item>
+              <el-form-item v-if="tokenForm.service !== 'cloudflare'" :label="credentialLabel"
+                ><el-input
+                  v-model="tokenForm.token"
+                  :disabled="!!tokenAction"
+                  type="password"
+                  show-password
+                  autocomplete="off"
+                  :aria-label="credentialLabel"
+                  :placeholder="tokenForm.service === 'smtpdog' ? t('smtpDogKeyPlaceholder') : t(tokenForm.existing ? 'sendingReplaceToken' : 'sendingTokenPlaceholder')"
+              /></el-form-item>
+              <p class="provider-service-hint">{{ t(serviceHint) }}</p>
+              <div class="provider-form-actions">
+                <el-button
+                  v-if="tokenForm.existing"
+                  type="danger"
+                  text
+                  :loading="tokenAction === 'delete'"
+                  :disabled="!!tokenAction && tokenAction !== 'delete'"
+                  @click="deleteToken"
+                >{{ t('delete') }}</el-button>
+                <el-button :disabled="!!tokenAction" @click="cancelEditing">{{ t('cancel') }}</el-button>
+                <el-button
+                  type="primary"
+                  native-type="submit"
+                  :loading="tokenAction === 'save'"
+                  :disabled="!!tokenAction && tokenAction !== 'save' || !tokenForm.domain || (tokenForm.service !== 'cloudflare' && !tokenForm.token.trim()) || (tokenForm.service === 'cloudflare' && !setting.cloudflareEmailAvailable)"
+                >{{ t('save') }}</el-button>
+              </div>
+            </el-form>
           </div>
-          <label class="provider-routing"
-            ><span>{{ t('sendingDefault') }}</span
-            ><el-select
-              :model-value="row.value"
-              :empty-values="[null, undefined]"
-              :aria-label="t('sendingDefault') + ' ' + row.domain"
-              :disabled="settingLoading"
-              popper-class="sys-setting-popper"
-              @change="
-                (value) =>
-                  editSetting({ sendProviders: { [row.domain]: value } })
-              "
-              ><el-option :label="t('sendingAutoChannel', { service: automaticProvider(row) })" value="" /><el-option
-                v-for="provider in routeProviders(row)"
-                :key="provider.id"
-                :label="provider.name"
-                :value="provider.id" /></el-select
-          ><small v-if="row.value === 'cloudflare' && !setting.cloudflareEmailAvailable" class="provider-unavailable">{{ t('cloudflareEmailUnavailable') }}</small></label>
-        </article>
+        </template>
+        <el-empty v-if="!displayedRows.length" :description="t(providerDomains.length ? 'sendingNoMatches' : 'sendProviderEmpty')" :image-size="72" />
       </div>
-      <div class="provider-list-footer"><span>{{ t('sendingConfigCount',{domains:providerDomains.length,tokens:configurationCount}) }}</span><el-pagination v-if="filteredProviderDomains.length > providerPageSize" v-model:current-page="providerPage" :page-size="providerPageSize" :total="filteredProviderDomains.length" layout="prev, pager, next" :pager-count="5" small /></div>
-      </template>
-      <div v-else class="provider-editor">
-      <button type="button" class="provider-back" :disabled="!!tokenAction" @click="backToProviderList"><Icon icon="mingcute:arrow-left-line" width="16" />{{ t('sendingBack') }}</button>
-      <el-form label-position="top" @submit.prevent="saveToken">
-        <el-form-item :label="t('sendingService')"
-          ><el-select
-            v-model="tokenForm.service"
-            :aria-label="t('sendingService')"
-            :disabled="!!tokenAction"
-            popper-class="sys-setting-popper"
-            ><el-option
-              v-for="provider in providers"
-              :key="provider.id"
-              :label="provider.name"
-              :value="provider.id"
-              :disabled="provider.id === 'cloudflare' && !setting.cloudflareEmailAvailable" /></el-select
-        ></el-form-item>
-        <el-form-item :label="t('domain')"
-          ><el-select
-            v-model="tokenForm.domain"
-            :aria-label="t('domain')"
-            filterable
-            :disabled="tokenForm.existing || !!tokenAction"
-            popper-class="sys-setting-popper"
-            ><el-option
-              v-for="domain in availableDomains"
-              :key="domain"
-              :label="domain"
-              :value="domain" /></el-select
-        ></el-form-item>
-        <p class="provider-service-hint">{{ t(tokenForm.service === 'cloudflare' ? 'cloudflareEmailDomainHint' : 'sendingTokenHint') }}</p>
-        <el-form-item v-if="tokenForm.service !== 'cloudflare'" label="API Token"
-          ><el-input
-            v-model="tokenForm.token"
-            :disabled="!!tokenAction"
-            type="password"
-            show-password
-            autocomplete="off"
-            :aria-label="'API Token'"
-            :placeholder="
-              t(
-                tokenForm.existing
-                  ? 'sendingReplaceToken'
-                  : 'sendingTokenPlaceholder',
-              )
-            "
-        /></el-form-item>
-        <div class="provider-form-actions">
-          <el-button
-            v-if="tokenForm.existing"
-            type="danger"
-            plain
-            :loading="tokenAction === 'delete'"
-            :disabled="!!tokenAction && tokenAction !== 'delete'"
-            @click="deleteToken"
-            >{{ t('delete') }}</el-button
-          ><el-button :disabled="!!tokenAction" @click="backToProviderList">{{ t('cancel') }}</el-button><el-button
-            type="primary"
-            native-type="submit"
-            :loading="tokenAction === 'save'"
-            :disabled="!!tokenAction && tokenAction !== 'save' || !tokenForm.domain || (tokenForm.service !== 'cloudflare' && !tokenForm.token.trim()) || (tokenForm.service === 'cloudflare' && !setting.cloudflareEmailAvailable)"
-            >{{ t('save') }}</el-button
-          >
-        </div>
-      </el-form>
+      <div v-if="providerDomains.length" class="provider-list-footer">
+        <span>{{ t('sendingConfigCount',{domains:filteredProviderDomains.length,tokens:filteredCount}) }}</span>
+        <el-pagination v-if="filteredProviderDomains.length > providerPageSize" v-model:current-page="providerPage" :disabled="editorOpen" :page-size="providerPageSize" :total="filteredProviderDomains.length" layout="prev, pager, next" :pager-count="5" />
       </div>
     </el-dialog>
   </div>
 </template>
 <script setup>
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { Icon } from '@iconify/vue';
 import { useI18n } from 'vue-i18n';
@@ -324,21 +334,34 @@ async function saveWebhookSecret() {
   if (!webhookSaving.value && await editSetting({ resendWebhookSecret: webhookSecret.value })) webhookSecret.value = '';
 }
 const providerDialogShow = ref(false),
-  tokenDialogShow = ref(false);
+  editorOpen = ref(false);
 const tokenAction = ref('');
 const providerSearch = ref(''), providerPage = ref(1), providerPageSize = 10;
+const providerList = ref(null);
+const editorDomain = ref('');
+let listOffset = 0;
 const providers = [
-  { id: 'resend', name: 'Resend', field: 'resendTokens' },
+  { id: 'resend', name: 'Resend', field: 'resendTokens', recommended: true },
   { id: 'queensmtp', name: 'QueenSMTP', field: 'queenTokens' },
-  { id: 'sendflare', name: 'SendFlare', field: 'sendflareTokens' },
+  { id: 'sendflare', name: 'SendFlare', field: 'sendflareTokens', recommended: true },
+  { id: 'smtpdog', name: 'SMTPDog', field: 'smtpDogTokens' },
   { id: 'cloudflare', name: 'Cloudflare Email', field: null },
 ];
+// Keep the automatic delivery priority independent of the menu order.
+const providerOptions = [...providers].sort((a, b) => Number(!!b.recommended) - Number(!!a.recommended));
 const tokenForm = reactive({
   service: 'resend',
   domain: '',
   token: '',
   existing: false,
   originalService: '',
+});
+const credentialLabel = computed(() => tokenForm.service === 'smtpdog' ? 'API Key' : 'API Token');
+const editorTitle = computed(() => t(tokenForm.existing ? 'sendingEdit' : 'sendingAdd'));
+const serviceHint = computed(() => {
+  const provider = providers.find(item => item.id === tokenForm.service);
+  if (provider?.recommended) return 'sendingRecommendedHint';
+  return ({ smtpdog: 'smtpDogDomainHint', cloudflare: 'cloudflareEmailDomainHint' })[tokenForm.service] || 'sendingTokenHint';
 });
 const providerDomains = computed(() => {
   const domains = [
@@ -364,17 +387,24 @@ const filteredProviderDomains = computed(() => {
 });
 const pagedProviderDomains = computed(() => filteredProviderDomains.value.slice((providerPage.value-1)*providerPageSize,providerPage.value*providerPageSize));
 watch(providerSearch,()=>{providerPage.value=1;});
+const displayedRows = computed(() =>
+  editorOpen.value && !editorDomain.value ? [null, ...pagedProviderDomains.value] : pagedProviderDomains.value
+);
+watch([providerSearch, providerPage], () => {
+  if (providerList.value) providerList.value.scrollTop = 0;
+});
 watch(()=>filteredProviderDomains.value.length, length=>{providerPage.value=Math.min(providerPage.value,Math.max(1,Math.ceil(length/providerPageSize)));});
 function automaticProvider(row) { return providers.find(provider=>provider.field && row.providers.some(item=>item.id===provider.id))?.name || t('sendingNoChannel'); }
 function effectiveProvider(row) { return row.value || providers.find(provider=>provider.field && row.providers.some(item=>item.id===provider.id))?.id; }
 function routeProviders(row) {
-  return setting.value.cloudflareEmailAvailable && !row.providers.some(provider => provider.id === 'cloudflare')
-    ? [...row.providers, providers.find(provider => provider.id === 'cloudflare')]
-    : row.providers;
+  return providerOptions.filter(provider =>
+    row.providers.includes(provider) || (provider.id === 'cloudflare' && setting.value.cloudflareEmailAvailable));
 }
-const configurationCount = computed(() =>
-  providerDomains.value.reduce((count, row) => count + row.providers.length, 0),
-);
+const countServices = rows => rows.reduce((count, row) => count + row.providers.length, 0);
+const configurationCount = computed(() => countServices(providerDomains.value));
+const filteredCount = computed(() => countServices(filteredProviderDomains.value));
+const canAddProvider = row => providerOptions.some(provider =>
+  !row.providers.includes(provider) && (provider.field || setting.value.cloudflareEmailAvailable));
 const availableDomains = computed(() => [
   ...new Set([
     ...(settingStore.domainList || []).map((domain) =>
@@ -387,35 +417,61 @@ const autoRefreshOptions = computed(() => [
   { label: t('disable'), value: 0 },
   ...[3, 5, 10, 15, 20].map((value) => ({ label: value + 's', value })),
 ]);
-function openTokenForm(service = 'resend', domain = '') {
+async function openTokenForm(service = 'resend', domain = '') {
+  if (tokenAction.value || settingLoading.value) return;
+  if (editorOpen.value) {
+    const same = editorDomain.value === domain && tokenForm.originalService === (domain ? service : '');
+    await cancelEditing();
+    if (same || editorOpen.value) return;
+  }
+  editorDomain.value = domain;
+  listOffset = providerList.value?.scrollTop || 0;
   const existing = !!service && !!domain;
-  service = service || providers.find(provider => !provider.field ? setting.value.cloudflareEmailAvailable && setting.value.sendProviders?.[domain] !== provider.id : !setting.value[provider.field]?.[domain])?.id || 'resend';
+  service = service || providerOptions.find(provider => !provider.field ? setting.value.cloudflareEmailAvailable && setting.value.sendProviders?.[domain] !== provider.id : !setting.value[provider.field]?.[domain])?.id || 'resend';
   Object.assign(tokenForm, {
     service,
-    domain: domain || availableDomains.value[0] || '',
+    domain: domain || availableDomains.value.find(item => !setting.value.resendTokens?.[item]) || availableDomains.value[0] || '',
     token: '',
     existing,
     originalService: existing ? service : '',
   });
-  tokenDialogShow.value = true;
+  editorOpen.value = true;
+  await nextTick();
+  const list = providerList.value;
+  const editor = list?.querySelector('.provider-editor');
+  if (!editor) return;
+  const box = list.getBoundingClientRect();
+  const top = box.top + (list.querySelector('.provider-head')?.offsetHeight || 0);
+  const start = (list.querySelector('.has-editor') || editor).getBoundingClientRect().top;
+  const end = editor.getBoundingClientRect().bottom;
+  list.scrollTop += Math.min(start - top, Math.max(0, end - box.bottom));
 }
 function openProviderManager() {
   resetProviderManager(); providerDialogShow.value = true;
 }
 function resetProviderManager() {
-  tokenForm.token = ''; tokenDialogShow.value = false; providerSearch.value = ''; providerPage.value = 1;
+  editorDomain.value = '';
+  listOffset = 0;
+  tokenForm.token = ''; editorOpen.value = false; providerSearch.value = ''; providerPage.value = 1;
 }
-async function backToProviderList() {
+async function cancelEditing() {
   if (tokenAction.value) return;
   if (tokenForm.token.trim()) {
     try { await ElMessageBox.confirm(t('sendingDiscardToken'), {confirmButtonText:t('confirm'),cancelButtonText:t('cancel'),type:'warning'}); }
     catch { return; }
   }
-  tokenForm.token = ''; tokenDialogShow.value = false;
+  await finishEditing();
+}
+async function finishEditing() {
+  tokenForm.token = '';
+  editorOpen.value = false;
+  editorDomain.value = '';
+  await nextTick();
+  if (providerList.value) providerList.value.scrollTop = listOffset;
 }
 async function closeProviderManager(done) {
   if (tokenAction.value) return;
-  if (tokenDialogShow.value) { await backToProviderList(); return; }
+  if (editorOpen.value) { await cancelEditing(); return; }
   done();
 }
 async function saveToken() {
@@ -426,9 +482,9 @@ async function saveToken() {
   if (provider.field && !tokenForm.token.trim()) return;
   const original = providers.find((item) => item.id === tokenForm.originalService);
   const switching = original && original.id !== provider.id;
-  if (provider.field && switching && setting.value[provider.field]?.[tokenForm.domain]) {
+  if (provider.field && (!original || switching) && setting.value[provider.field]?.[tokenForm.domain]) {
     try {
-      await ElMessageBox.confirm(t('sendingOverwriteConfirm', {
+      await ElMessageBox.confirm(t(switching ? 'sendingOverwriteConfirm' : 'sendingReplaceConfirm', {
         service: provider.name,
         domain: tokenForm.domain,
       }), {
@@ -454,10 +510,7 @@ async function saveToken() {
   tokenAction.value = 'save';
   let ok;
   try { ok = await editSetting(payload); } finally { tokenAction.value = ''; }
-  if (ok) {
-    tokenForm.token = '';
-    tokenDialogShow.value = false;
-  }
+  if (ok) await finishEditing();
 }
 async function deleteToken() {
   if (tokenAction.value) return;
@@ -482,7 +535,7 @@ async function deleteToken() {
   if (setting.value.sendProviders?.[tokenForm.domain] === provider.id)
     payload.sendProviders = { [tokenForm.domain]: '' };
   tokenAction.value = 'delete';
-  try { if (await editSetting(payload)) { tokenForm.token = ''; tokenDialogShow.value = false; } } finally { tokenAction.value = ''; }
+  try { if (await editSetting(payload)) await finishEditing(); } finally { tokenAction.value = ''; }
 }
 </script>
 <style scoped lang="scss">
@@ -510,112 +563,209 @@ async function deleteToken() {
   color: var(--el-text-color-secondary);
   font-size: 14px;
 }
+
 .provider-toolbar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+  .el-input { min-width: 0; }
+  > .el-button { flex: none; }
 }
-.provider-service-hint {
-  margin: -6px 0 16px;
-  color: var(--el-text-color-secondary);
-  font-size: 13px;
-  line-height: 1.55;
-}
-.provider-toolbar .el-input { min-width:0; }
-.provider-toolbar > .el-button {
-  flex-shrink: 0;
-}
+.provider-add-label { margin-inline-start: 5px; }
 .provider-domain-list {
-  border-top: 1px solid var(--el-border-color-lighter);
-  max-height: min(56vh, 500px);
   overflow-y: auto;
+  max-height: min(60dvh, 516px);
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.provider-domain-row, .provider-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.33fr) 174px;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 8px;
+}
+.provider-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  background: linear-gradient(var(--el-fill-color-light), var(--el-fill-color-light)), var(--el-bg-color-overlay);
+  border-radius: 6px;
+  > :last-child { padding-inline-start: 10px; }
 }
 .provider-domain-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 2px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
+  min-height: 54px;
+  & + & { border-top: 1px solid var(--el-border-color-extra-light); }
 }
-.provider-domain-info {
-  min-width: 0;
-  flex:1;
-}
-.provider-domain-info > strong {
-  display: block;
+.provider-domain-name {
   font-size: 14px;
+  line-height: 1.4;
   font-weight: 500;
-  overflow:hidden;
-  white-space:nowrap;
-  text-overflow:ellipsis;
+  color: var(--el-text-color-primary);
+  overflow-wrap: anywhere;
 }
+.provider-route-brief { display: none; }
 .provider-credentials {
   display: flex;
   flex-wrap: wrap;
-  align-items:center;
-  gap: 6px;
-  margin-top: 7px;
+  align-items: center;
+  gap: 5px;
 }
 .provider-credentials .el-button {
-  margin-left: 0;
-  gap: 6px;
-  padding:5px 8px;
-  height:28px;
-  border-color:var(--el-border-color-lighter);
-  color:var(--el-text-color-regular);
-  font-size:12px;
+  margin: 0;
+  padding: 0 8px;
+  height: 28px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  .provider-edit-icon { visibility: hidden; margin-inline-start: 4px; }
+  &.is-default-provider { color: var(--el-color-primary); }
+  &:hover, &:focus-visible {
+    background: var(--el-fill-color-light);
+    color: var(--el-color-primary);
+    .provider-edit-icon { visibility: visible; }
+  }
 }
-.provider-credentials .is-default-provider { background:var(--el-color-primary-light-9); border-color:var(--el-color-primary-light-7); color:var(--el-color-primary); }
-.provider-credentials .el-button :deep(svg) { margin-left: 5px; opacity:.6; }
+.provider-add { color: var(--el-text-color-secondary); }
 .provider-dot { width:6px; height:6px; margin-right:6px; border-radius:50%; background:var(--el-text-color-placeholder); }
 .provider-dot[data-provider=resend] { background:#64748b; }
 .provider-dot[data-provider=queensmtp] { background:#9580bd; }
 .provider-dot[data-provider=sendflare] { background:#54a696; }
+.provider-dot[data-provider=smtpdog] { background:#c68b38; }
 .provider-dot[data-provider=cloudflare] { background:#e49c53; }
-.provider-toolbar .el-button :deep(svg) { margin-right: 6px; }
+.provider-recommended {
+  margin-inline-start: 8px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-size: 12px;
+  font-weight: 500;
+  vertical-align: 1px;
+}
 .provider-routing {
   display: grid;
-  flex: 0 0 184px;
-  gap: 5px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-.provider-unavailable { color:var(--el-color-warning); font-size:12px; line-height:1.5; }
-.provider-list-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding-top:12px; color:var(--el-text-color-secondary); font-size:12px; }
-.provider-editor { max-width:440px; margin:0 auto; }
-.provider-back { display:inline-flex; align-items:center; gap:5px; padding:0; border:0; background:none; color:var(--el-text-color-secondary); font:inherit; font-size:13px; cursor:pointer; margin:0 0 16px; }
-.provider-back:hover { color:var(--el-color-primary); }
-.provider-back:focus-visible { outline:2px solid var(--el-color-primary); outline-offset:4px; }
-.provider-form-actions > .el-button:first-child { margin-right:auto; }
-.provider-form-actions > .el-button:only-child { margin-right:0; }
-.provider-form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-.provider-form-actions .el-button + .el-button {
-  margin-left: 0;
-}
-@media (max-width: 540px) {
-  .provider-toolbar {
-    gap: 8px;
+  gap: 4px;
+  min-width: 0;
+  :deep(.el-select__wrapper) {
+    padding-inline: 10px 6px;
+    gap: 4px;
+    font-size: 13px;
+    box-shadow: none;
+    background-color: transparent;
+    &:hover, &.is-focused { background: var(--el-fill-color-light); }
+    &.is-focused { box-shadow: inset 0 0 0 1px var(--el-color-primary); }
   }
+}
+.provider-unavailable { grid-column: 1 / -1; color: var(--el-color-warning); font-size: 12px; line-height: 1.5; }
+.provider-list-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--el-border-color-lighter);
+  padding: 12px 0 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  :deep(.el-pagination) {
+    --el-pagination-button-width: 28px;
+    --el-pagination-button-height: 28px;
+  }
+}
+.provider-editor {
+  padding: 14px;
+  background: var(--el-fill-color-extra-light);
+  border-block: 1px solid var(--el-border-color-lighter);
+  :deep(.el-form) {
+    display: grid;
+    grid-template-columns: minmax(142px, .75fr) minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 12px;
+  }
+  :deep(.el-form-item) { margin: 0; min-width: 0; }
+  :deep(.el-form-item__label) { margin-bottom: 5px; font-size: 13px; }
+}
+.has-editor + .provider-editor :deep(.el-form) {
+  grid-template-columns: minmax(145px, 1fr) minmax(0, 2fr);
+}
+.provider-service-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.provider-form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  .el-button { margin: 0; min-width: 68px; }
+  .el-button--danger { margin-inline-end: auto; min-width: auto; padding-inline: 4px; }
+}
+@media (max-width: 650px) {
+  .provider-head, .provider-route-full, .provider-dot { display: none; }
+  .provider-domain-list { max-height: min(68dvh, 560px); }
   .provider-domain-row {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+    padding: 5px 0;
+  }
+  .provider-domain-name {
+    min-width: 0;
+    font-size: 15px;
+    padding-block: 5px;
   }
   .provider-routing {
-    flex-basis: auto;
-    grid-template-columns: auto minmax(0,1fr);
-    align-items:center;
-    gap:8px;
+    grid-area: 1 / 2;
+    width: 70px;
+    :deep(.el-select__wrapper) { padding: 0 3px; gap: 5px; min-height: 34px; }
+    :deep(.el-select__selected-item) { text-align: end; }
+    :deep(.el-select__caret) { font-size: 12px; }
+    .provider-route-brief { display: inline; color: var(--el-text-color-secondary); }
   }
-  .provider-routing > small { grid-column:1 / -1; }
-  .provider-credentials .el-button { height:32px; }
+  .provider-credentials {
+    grid-column: 1 / -1;
+    position: relative;
+    gap: 0 16px;
+    &:has(.provider-add) { padding-right: 34px; }
+    .el-button {
+      padding: 0;
+      height: 34px;
+      font-size: 13px;
+      .provider-edit-icon { visibility: visible; margin-inline: 5px 0; opacity: .78; }
+      &:hover, &:focus-visible { box-shadow: none; padding: 0; }
+      &[aria-pressed=true] { text-decoration: underline; text-underline-offset: 4px; }
+    }
+    .provider-add {
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 32px;
+      height: 34px;
+      color: var(--el-text-color-regular);
+    }
+  }
+  .provider-toolbar { gap: 9px; margin-bottom: 6px; }
+  .provider-add-label { display: none; }
+  .provider-toolbar > .el-button { width: 36px; padding: 0; }
+  .provider-editor {
+    padding: 10px;
+    :deep(.el-form), .has-editor + & :deep(.el-form) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+  }
+  .provider-list-footer {
+    font-size: 12px;
+    padding-top: 9px;
+    :deep(.el-pagination) { margin-inline-start: auto; }
+  }
 }
 </style>

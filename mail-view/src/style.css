@@ -260,6 +260,15 @@
 }
 
 /* ── View transitions ── */
+html #nprogress .bar {
+  color: var(--xi-theme-primary);
+  background-color: currentColor;
+}
+
+#nprogress .bar .peg {
+  box-shadow: 0 0 10px currentColor, 0 0 5px currentColor;
+}
+
 html.dark,
 html:not(.dark) {
   view-transition-name: root;

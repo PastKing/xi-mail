@@ -15,7 +15,7 @@ export const SETTINGS_SEARCH_ALIASES = {
  senderDomainBlacklist:['senderDomainWhitelist','senderDomainWhitelistDesc','senderFilterModeDesc'],
  autoCleanEmail:['autoCleanExclude'],
  cleanupTitle:['cleanupImages','cleanupFiles','attachmentCleanDays'],
- sendProvider:['Resend QueenSMTP SendFlare token SMTP'],
+ sendProvider:['Resend QueenSMTP SendFlare SMTPDog Cloudflare Email token SMTP'],
  signUpVerification:['Cloudflare Turnstile CAPTCHA Site Key Secret Key'],
  loginVerification:['Cloudflare Turnstile CAPTCHA login'],
  addEmailVerification:['Cloudflare Turnstile CAPTCHA'],

@@ -1,5 +1,6 @@
 import { getTableColumns, sql } from 'drizzle-orm';
 import email from '../entity/email';
+import { attConst } from '../const/entity-const';
 import { Parser } from 'htmlparser2';
 
 export const EMAIL_LIST_TEXT_LEN = 300;
@@ -60,9 +61,23 @@ export const emailListColumns = getTableColumns(email);
 
 const textPrefix = sql`substr(coalesce(${email.text}, ''), 1, ${EMAIL_LIST_TEXT_LEN})`;
 
+// Keep the outer reference qualified even when the ORM renders a single-table query.
+// A scalar aggregate preserves one row per mail, including when it has no attachments.
+const listAttachments = sql`(
+	SELECT json_group_array(json_object(
+		'attId', a.att_id, 'emailId', a.email_id, 'accountId', a.account_id, 'userId', a.user_id,
+		'key', a.key, 'filename', a.filename, 'mimeType', a.mime_type, 'size', a.size,
+		'status', a.status, 'type', a.type, 'disposition', a.disposition, 'related', a.related,
+		'contentId', a.content_id, 'encoding', a.encoding, 'createTime', a.create_time
+	))
+	FROM attachments AS a
+	WHERE a.email_id = "email"."email_id" AND a.type = ${attConst.type.ATT} AND a.status = '0'
+)`.mapWith(JSON.parse).as('attList');
+
 /** 摘要查询只取有限的正文片段，优先使用纯文本。 */
 export const emailBriefColumns = {
 	emailId: email.emailId,
+	attList: listAttachments,
 	sendEmail: email.sendEmail,
 	name: email.name,
 	accountId: email.accountId,

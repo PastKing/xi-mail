@@ -54,7 +54,7 @@ beforeEach(() => {
 	db.exec(`CREATE TABLE perm(perm_id INTEGER PRIMARY KEY,name TEXT,perm_key TEXT,pid INTEGER,type INTEGER,sort INTEGER);
     CREATE TABLE account(account_id INTEGER PRIMARY KEY,user_id INTEGER,email TEXT,is_del INTEGER DEFAULT 0);
     CREATE TABLE email(email_id INTEGER PRIMARY KEY,account_id INTEGER,user_id INTEGER);
-    CREATE TABLE attachments(att_id INTEGER PRIMARY KEY,account_id INTEGER,user_id INTEGER);
+    CREATE TABLE attachments(att_id INTEGER PRIMARY KEY,account_id INTEGER,user_id INTEGER,email_id INTEGER);
     CREATE TABLE account_transfer(transfer_id INTEGER PRIMARY KEY,account_id INTEGER,account_email TEXT,from_user_id INTEGER,to_user_id INTEGER,status INTEGER,create_time TEXT);`);
 	c = {
 		env: {
@@ -111,6 +111,28 @@ describe('Recent management endpoint authorization', () => {
 		try{body=JSON.parse(text);}catch{body={code:response.status};}
 		return {body,headers:response.headers};
 	}
+	it('keeps admin address search bounded and totals consistent across short and empty pages',async()=>{
+		db.exec(`ALTER TABLE email ADD COLUMN to_email TEXT;
+			ALTER TABLE email ADD COLUMN message_id TEXT;
+			ALTER TABLE email ADD COLUMN name TEXT;
+			ALTER TABLE email ADD COLUMN send_email TEXT;
+			ALTER TABLE email ADD COLUMN subject TEXT;
+			ALTER TABLE email ADD COLUMN text TEXT;
+			ALTER TABLE email ADD COLUMN content TEXT;
+			ALTER TABLE email ADD COLUMN create_time TEXT;
+			ALTER TABLE email ADD COLUMN unread INTEGER;
+			ALTER TABLE email ADD COLUMN type INTEGER;
+			ALTER TABLE email ADD COLUMN status INTEGER;
+			ALTER TABLE email ADD COLUMN is_del INTEGER;
+			INSERT INTO email(email_id,to_email,is_del,status) VALUES
+				(1,'qa@local.test',0,0),(2,'qa@local.test',0,6),(3,'qa@local.test',0,0),(4,'qa@local.test',1,0);`);
+		store.set(KvConst.GLOBAL_TOKEN_ENABLED,'1');
+		store.set(KvConst.GLOBAL_TOKEN,'test-only');
+		const page=async params=>(await request('/admin/mails?address=qa%40local.test&'+params,{headers:{'x-admin-auth':'test-only'}})).body;
+		expect(await page('limit=-1')).toMatchObject({results:[{emailId:3}],count:2});
+		expect(await page('offset=1')).toMatchObject({results:[{emailId:1}],count:2});
+		expect(await page('offset=2')).toEqual({results:[],count:2});
+	});
 	it.each(['missing','forged','share'])('rejects %s credentials before reading mail',async auth=>{
 		const prepare=vi.spyOn(c.env.db,'prepare');
 		expect((await request(undefined,{auth})).body.code).toBe(401);
@@ -374,7 +396,7 @@ describe('Mailbox transfer ownership and quota', () => {
 	beforeEach(() => {
 		permissions = ['transfer:send', 'transfer:receive'];
 		db.exec(
-			"INSERT INTO account VALUES(1,10,'secondary@local.example',0),(2,20,'target@local.example',0);INSERT INTO email VALUES(1,1,10);INSERT INTO attachments VALUES(1,1,10);INSERT INTO account_transfer VALUES(1,1,'secondary@local.example',10,20,0,'2026-11-06')",
+			"INSERT INTO account VALUES(1,10,'secondary@local.example',0),(2,20,'target@local.example',0);INSERT INTO email VALUES(1,1,10);INSERT INTO attachments VALUES(1,1,10,1);INSERT INTO account_transfer VALUES(1,1,'secondary@local.example',10,20,0,'2026-11-06')",
 		);
 		vi.spyOn(userService, 'selectByIdIncludeDel').mockImplementation(async (_, id) => ({
 			userId: id,

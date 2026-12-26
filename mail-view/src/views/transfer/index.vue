@@ -159,7 +159,7 @@ import {
   transferCreate, transferAccept, transferReject,
   transferPendingList, transferSentList, transferReceivedHistory
 } from '@/request/account-transfer.js'
-import { accountList } from '@/request/account.js'
+import { accountOptionsList } from '@/request/account.js'
 import { tzDayjs } from '@/utils/day.js'
 import { useTransferStore } from '@/store/transfer.js'
 import { useUserStore } from '@/store/user.js'
@@ -188,7 +188,7 @@ async function loadMyAccounts() {
   if (!hasPerm('transfer:send') || !hasPerm('account:query')) return
   accountsLoading.value = true
   try {
-    const list = await accountList(0, 200, null)
+    const list = await accountOptionsList()
     const primaryAccountId = userStore.user.account?.accountId
     const primaryEmail = userStore.user.email?.toLowerCase()
     myAccounts.value = list.filter(account =>

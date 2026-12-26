@@ -1,6 +1,7 @@
 import KvConst from '../const/kv-const';
 const ready = new WeakMap();
 const statements = [
+  'CREATE INDEX IF NOT EXISTS idx_att_email_id ON attachments(email_id)',
   'CREATE INDEX IF NOT EXISTS idx_email_list_user ON email(user_id,type,is_del,email_id)',
   'CREATE INDEX IF NOT EXISTS idx_email_list_account ON email(user_id,account_id,type,is_del,email_id)',
   'CREATE INDEX IF NOT EXISTS idx_email_global_list ON email(type,is_del,email_id)',

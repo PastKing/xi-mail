@@ -1,10 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import emailService from '../../src/service/email-service';
 import queenSmtpService from '../../src/service/queen-smtp-service';
+import smtpDogService from '../../src/service/smtpdog-service';
 
 const setting = (resendTokens = {}, queenTokens = {}, sendProviders = {}) => ({ resendTokens, queenTokens, sendProviders });
 
 describe('resolveSendProvider', () => {
+	it('保留原有自动优先级，指定 SMTPDog 时只使用该域名的密钥', () => {
+		const config = { ...setting({ 'a.com': 're' }), smtpDogTokens: { 'a.com': 'dog', 'b.com': 'other' } };
+		expect(emailService.resolveSendProvider(config, 'a.com', false).type).toBe('resend');
+		expect(emailService.resolveSendProvider(config, 'b.com', false)).toEqual({ type: 'smtpdog', token: 'other' });
+		config.sendProviders['a.com'] = 'smtpdog';
+		expect(emailService.resolveSendProvider(config, 'a.com', false)).toEqual({ type: 'smtpdog', token: 'dog' });
+		delete config.smtpDogTokens['a.com'];
+		expect(() => emailService.resolveSendProvider(config, 'a.com', false)).toThrow(/SMTPDog/);
+	});
 	it('只配置 Resend 时保持原行为', () => {
 		expect(emailService.resolveSendProvider(setting({ 'a.com': 're_1' }), 'a.com', false)).toEqual({ type: 'resend', token: 're_1' });
 	});
@@ -39,6 +49,50 @@ describe('resolveSendProvider', () => {
 		expect(emailService.resolveSendProvider(config, 'a.com', false, { send: vi.fn() })).toEqual({ type: 'cloudflare' });
 		expect(() => emailService.resolveSendProvider(config, 'a.com', false)).toThrow(/Cloudflare Email/);
 		expect(emailService.resolveSendProvider(config, 'b.com', false, { send: vi.fn() })).toBeNull();
+	});
+});
+
+describe('SMTPDog', () => {
+	afterEach(() => vi.unstubAllGlobals());
+	const send = () => smtpDogService.send('fixture-dog-key', {
+		from: 'me@a.com', name: 'A "quoted" name', to: ['recipient@example.com'], subject: 'Subject', text: 'Body',
+	});
+
+	it('仅发送一个地址和非空正文，转义显示名称', async () => {
+		const request = vi.fn(async () => Response.json({ status: 'queued', message_id: 'id-1' }, { status: 202 }));
+		vi.stubGlobal('fetch', request);
+		expect(await send()).toBe('id-1');
+		expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({
+			from: '"A \\"quoted\\" name" <me@a.com>', to: 'recipient@example.com', subject: 'Subject', text: 'Body',
+		});
+	});
+
+	it.each([
+		[401, 'api_key_invalid', 'smtpDogInvalidKey'],
+		[403, 'api_key_domain_forbidden', 'smtpDogForbidden'],
+		[403, 'domain_unverified', 'smtpDogUnverified'],
+		[403, 'content_blocked', 'smtpDogBlocked'],
+		[429, 'quota_exceeded', 'smtpDogQuota'],
+		[500, 'internal_error', 'smtpDogUnknown'],
+	])('不回显原始服务商错误或密钥 %s %s', async (status, code, translationKey) => {
+		const request = vi.fn(async () => Response.json({ code, error: 'fixture-dog-key' }, { status }));
+		vi.stubGlobal('fetch', request);
+		await expect(send()).rejects.toMatchObject({ translationKey, message: expect.not.stringContaining('fixture-dog-key') });
+		expect(request).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		() => Response.redirect('https://other.example', 307),
+		() => Response.json({status: 'queued'}, {status: 202}),
+		() => Response.json({message_id: 'bad', status: 'failed'}, {status: 202}),
+		() => new Response('unavailable', {status: 503}),
+		() => { throw new Error('timeout'); },
+	])('重定向、超时或回执不明时不自动重发 %#', async reply => {
+		const request = vi.fn(reply);
+		vi.stubGlobal('fetch', request);
+		await expect(send()).rejects.toMatchObject({translationKey: 'smtpDogUnknown', code: 502});
+		expect(request).toHaveBeenCalledTimes(1);
+		expect(request.mock.calls[0][1].redirect).toBe('manual');
 	});
 });
 

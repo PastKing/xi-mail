@@ -419,6 +419,7 @@ defineExpose({
   emailList,
   firstLoad,
   latestEmail,
+  applyPoll,
   noLoading,
   total
 })
@@ -845,6 +846,19 @@ function deleteEmail(emailIds) {
   }
 }
 
+// Only apply responses belonging to the current search, even if the user
+// changed the filters and then changed them back while a request was pending.
+function applyPoll(snapshot, result) {
+  if (disposed || !snapshot || snapshot !== latestEmail.value) return [];
+  const rows = Array.isArray(result) ? result : result.list;
+  const added = [];
+  for (const row of rows) {
+    if (addItem(row)) added.push(row);
+  }
+  latestEmail.value = { ...snapshot, emailId: Math.max(snapshot.emailId, latestEmail.value.emailId, result.cursor || 0) };
+  return added;
+}
+
 function addItem(email) {
 
   const existIndex = emailList.findIndex(item => item.emailId === email.emailId)
@@ -976,10 +990,9 @@ function getEmailList(refresh = false) {
     emailList.push(...list);
     if (refresh) scrollbarRef.value?.setScrollTop(0);
 
-    noLoading.value = data.list.length < queryParam.size;
-    followLoading.value = data.list.length >= queryParam.size;
-
     if (data.total != null && Number.isFinite(Number(data.total))) total.value = Number(data.total);
+    noLoading.value = list.length < queryParam.size || (total.value > 0 && emailList.length >= total.value);
+    followLoading.value = !noLoading.value;
   }).catch(() => { /* The request interceptor displays the error. */ }).finally(() => {
     loading.value = false
     reqLock = false
@@ -1021,6 +1034,7 @@ function refresh() {
 }
 
 function refreshList() {
+  latestEmail.value = null;
   checkAll.value = false;
   isIndeterminate.value = false;
   if (props.type === 'all-email') total.value = null;

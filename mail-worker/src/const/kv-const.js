@@ -9,7 +9,7 @@ const KvConst = {
 	TELEGRAM_VERIFICATION_CODE: 'telegram:verification-code',
 	FEISHU_BOT: 'feishu:bot',
 	LOGIN_VERIFICATION: 'login:verification-enabled',
-	MAIL_INDEXES_READY: 'schema:mail-indexes:v1',
+	MAIL_INDEXES_READY: 'schema:mail-indexes:v2',
 	ANALYSIS_INDEXES_READY: 'schema:analysis-indexes:v1',
 	FEATURE_PERMISSIONS_READY: 'schema:feature-permissions:v1',
 	SESSION_REVOCATION_READY: 'schema:session-revocation:v1',

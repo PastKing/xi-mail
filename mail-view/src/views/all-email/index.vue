@@ -37,12 +37,7 @@
                   :placeholder="$t('select')"
                   class="select"
               >
-                <el-option key="3" :label="$t('sender')" :value="'name'"/>
-                <el-option key="4" :label="$t('subject')" :value="'subject'"/>
-                <el-option key="1" :label="$t('user')" :value="'user'"/>
-                <el-option key="2" :label="$t('selectEmail')" :value="'account'"/>
-                <el-option :label="$t('sendEmailAddress')" value="sendEmail" />
-                <el-option :label="$t('toEmail')" value="toEmail" />
+                <el-option v-for="field in searchFields" :key="field.type" :label="$t(field.label)" :value="field.type" />
               </el-select>
               <div class="search-type">
                 <span>{{ selectTitle }}</span>
@@ -325,6 +320,12 @@ const openSelect = () => {
   mySelect.value.toggleMenu()
 }
 
+const searchFields = [
+  { type: 'name', label: 'sender', param: 'name' },
+  { type: 'subject', label: 'subject', param: 'subject' },
+  { type: 'user', label: 'user', param: 'userEmail' },
+  { type: 'account', label: 'selectEmail', param: 'accountEmail' },
+]
 const params = reactive({
   timeSort: 0,
   type: 'receive',
@@ -333,9 +334,7 @@ const params = reactive({
   name: null,
   subject: null,
   searchType: 'name',
-  sendEmail: null,
   senderExact: '',
-  toEmail: null,
   deliveryStatus: '', unread: '', hasAttachments: '', hasCode: '', startTime: '', endTime: '',
 })
 
@@ -365,14 +364,7 @@ function closedClear() {
   clearTime.value = null
 }
 
-const selectTitle = computed(() => {
-  if (params.searchType === 'user') return t('user')
-  if (params.searchType === 'account') return t('selectEmail')
-  if (params.searchType === 'name') return t('sender')
-  if (params.searchType === 'subject') return t('subject')
-  if (params.searchType === 'sendEmail') return t('sendEmailAddress')
-  if (params.searchType === 'toEmail') return t('toEmail')
-})
+const selectTitle = computed(() => t(searchFields.find(field => field.type === params.searchType)?.label || 'sender'))
 const activeFilterCount = computed(() => ['deliveryStatus', 'unread', 'hasAttachments', 'hasCode', 'startTime','senderExact'].filter(key => params[key] !== '').length)
 function openFilters() {
   for (const key of Object.keys(filterDraft)) filterDraft[key] = params[key]
@@ -396,20 +388,20 @@ function resetFilters() {
   applyFilters()
 }
 
-const paramsStar = localStorage.getItem('all-email-params')
-if (paramsStar) {
-  const locaParams = JSON.parse(paramsStar)
-  params.type = locaParams.type
-  params.timeSort = locaParams.timeSort
-  params.status = locaParams.status
-  params.searchType = locaParams.searchType
-}
+const preferenceKey = 'all-email-params'
+try {
+  const saved = JSON.parse(localStorage.getItem(preferenceKey))
+  if (saved) {
+    params.type = saved.type ?? params.type
+    params.timeSort = saved.timeSort ?? params.timeSort
+    const type = ['sendEmail', 'toEmail'].includes(saved.searchType) ? 'account' : saved.searchType
+    if (searchFields.some(field => field.type === type)) params.searchType = type
+  }
+} catch { /* Keep defaults when the saved preferences are unavailable. */ }
 
-watch(() => params, () => {
-  localStorage.setItem('all-email-params', JSON.stringify(params))
-}, {
-  deep: true
-})
+watch(() => ({ type: params.type, timeSort: params.timeSort, searchType: params.searchType }), preferences => {
+  try { localStorage.setItem(preferenceKey, JSON.stringify(preferences)) } catch {}
+}, { immediate: true })
 
 function openBathDelete() {
   showBathDelete.value = true
@@ -452,9 +444,11 @@ function batchDelete() {
 }
 
 function rightSearch(type, value) {
-  params.searchType = type;
-  searchValue.value = value;
-  search();
+  const exactSender = type === 'sendEmail'
+  params.senderExact = exactSender ? value : ''
+  params.searchType = exactSender ? 'account' : type
+  searchValue.value = exactSender ? '' : value
+  search()
 }
 
 function refreshBefore() {
@@ -462,30 +456,9 @@ function refreshBefore() {
 }
 
 function syncSearch() {
-
-  params.userEmail = null
-  params.accountEmail = null
-  params.name = null
-  params.subject = null
-  params.sendEmail = null
-  params.toEmail = null
-
-  if (params.searchType === 'user') {
-    params.userEmail = searchValue.value
+  for (const field of searchFields) {
+    params[field.param] = field.type === params.searchType ? searchValue.value : null
   }
-
-  if (params.searchType === 'account') {
-    params.accountEmail = searchValue.value
-  }
-
-  if (params.searchType === 'name') {
-    params.name = searchValue.value
-  }
-
-  if (params.searchType === 'subject') {
-    params.subject = searchValue.value
-  }
-  if (['sendEmail', 'toEmail'].includes(params.searchType)) params[params.searchType] = searchValue.value
 }
 function search() {
   syncSearch()
@@ -523,7 +496,8 @@ async function latest() {
     await sleep(autoRefresh > 1 ? autoRefresh * 1000 : 3000);
     if (stopped) break
 
-    const latestId = sysEmailScroll.value.latestEmail?.emailId
+    const snapshot = sysEmailScroll.value?.latestEmail
+    const latestId = snapshot?.emailId
 
     if (autoRefresh < 2) {
       continue
@@ -550,11 +524,7 @@ async function latest() {
 
       const curTimeSort = params.timeSort
       const filterSnapshot = JSON.stringify(params)
-      let list = await allEmailLatest(latestId, { ...params })
-
-      if (list.length === 0) {
-        continue
-      }
+      const result = await allEmailLatest(latestId, { ...params })
 
       if (params.type !== 'receive') {
         continue
@@ -565,12 +535,7 @@ async function latest() {
         continue
       }
 
-      for (let email of list) {
-
-        sysEmailScroll.value.addItem(email)
-        await sleep(50)
-
-      }
+      sysEmailScroll.value?.applyPoll(snapshot, result)
 
     } catch (e) {
       if (e.code === 401 || e.code === 403) {

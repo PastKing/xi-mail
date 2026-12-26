@@ -17,6 +17,7 @@ import { managedSender, authenticatedSender, managedDomainList } from '../utils/
 import { matchSenderList as matchDomainList, safeSenderName } from '../utils/sender-filter';
 import attachmentPolicyService from '../service/attachment-policy-service';
 import BizError from '../error/biz-error';
+import { d1Diagnostic } from '../lib/d1-diagnostic';
 
 export async function email(message, env, ctx) {
 
@@ -172,6 +173,9 @@ export async function email(message, env, ctx) {
 		}
 
 		const code = await aiService.extractCode({ env }, email, { aiCode, aiCodeFilter, aiModel });
+		const finalStatus = account ? emailConst.status.RECEIVE : emailConst.status.NOONE;
+		// Only hide the message while there are objects left to store.
+		const pendingAttachments = email.attachments.length > 0;
 
 		const params = {
 			toEmail: recipientTo,
@@ -190,8 +194,8 @@ export async function email(message, env, ctx) {
 			userId: account ? account.userId : 0,
 			accountId: account ? account.accountId : 0,
 			code: code || '',
-			isDel: isDel.DELETE,
-			status: emailConst.status.SAVING
+			isDel: pendingAttachments ? isDel.DELETE : isDel.NORMAL,
+			status: pendingAttachments ? emailConst.status.SAVING : finalStatus
 		};
 
 		const attachments = [];
@@ -209,21 +213,21 @@ export async function email(message, env, ctx) {
 
 		let emailRow = await emailService.receive({ env }, params, cidAttachments, r2Domain);
 
-		attachments.forEach(attachment => {
-			attachment.emailId = emailRow.emailId;
-			attachment.userId = emailRow.userId;
-			attachment.accountId = emailRow.accountId;
-		});
-
-		try {
-			if (attachments.length > 0) {
-				await attService.addAtt({ env }, attachments);
+		if (pendingAttachments) {
+			for (const attachment of attachments) {
+				attachment.emailId = emailRow.emailId;
+				attachment.userId = emailRow.userId;
+				attachment.accountId = emailRow.accountId;
 			}
-		} catch (e) {
-			console.error(e);
+			try {
+				await attService.addAtt({ env }, attachments);
+			} catch (e) {
+				const diagnostic = d1Diagnostic(e);
+				if (diagnostic?.message === 'D1 daily-write-limit') throw e;
+				console.error(diagnostic ?? e);
+			}
+			emailRow = await emailService.completeReceive({ env }, finalStatus, emailRow.emailId);
 		}
-
-		emailRow = await emailService.completeReceive({ env }, account ? emailConst.status.RECEIVE : emailConst.status.NOONE, emailRow.emailId);
 
 
 		if (ruleType === settingConst.ruleType.RULE) {
@@ -260,7 +264,7 @@ export async function email(message, env, ctx) {
 		}
 
 	} catch (e) {
-		console.error('邮件接收异常: ', e);
+		console.error(d1Diagnostic(e) ?? e);
 		throw e
 	}
 }

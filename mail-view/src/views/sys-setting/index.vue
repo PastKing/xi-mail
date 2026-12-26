@@ -74,7 +74,17 @@ let savedLayout = 'overview'
 try { if (localStorage.getItem(layoutKey) === 'single') savedLayout = 'single' } catch {}
 const layout = ref(savedLayout)
 watch(() => isOverview.value || layout.value === 'single' || route.name === 'sys-setting-about',
-  visible => { if (visible) checkReleaseUpdate() }, {immediate:true})
+  (visible, _, onCleanup) => {
+    if (!visible) return
+    const refresh = () => { if (!document.hidden) checkReleaseUpdate() }
+    refresh()
+    const timer = window.setInterval(refresh, 60_000)
+    document.addEventListener('visibilitychange', refresh)
+    onCleanup(() => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    })
+  }, {immediate:true})
 const openKeys = ref(new Set()), mountedKeys = ref(new Set())
 // Load section code with this settings route, without mounting hidden forms or
 // triggering their API requests. First expansion needs no extra chunk round trip.

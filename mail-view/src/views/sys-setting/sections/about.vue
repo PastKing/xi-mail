@@ -11,7 +11,7 @@
               <Icon icon="mingcute:git-branch-line" style="font-size: 20px" color="#1890FF"/>
             </template>
           </el-button>
-          <ReleaseHint />
+          <ReleaseHint retry />
         </div>
         <div class="concerning-item">
           <span>{{ $t('community') }} : </span>

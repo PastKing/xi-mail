@@ -29,6 +29,11 @@ app.onError(async (err, c) => {
 		const readBatchSize = c.get('readBatchSize');
 		if (diagnostic && Number.isSafeInteger(readBatchSize)) diagnostic.readBatchSize = readBatchSize;
 		console.error(diagnostic ?? err);
+		if (diagnostic?.message === 'D1 daily-write-limit' || diagnostic?.message === 'D1 daily-read-limit') {
+			const key = diagnostic.message === 'D1 daily-write-limit' ? 'dbDailyWriteLimit' : 'dbDailyReadLimit';
+			c.header('Cache-Control', 'no-store');
+			return c.json(result.fail(await localizedError(c, BizError.translated(key)), 503));
+		}
 	}
 
 	if (['get','put'].some(method => err.message === `Cannot read properties of undefined (reading '${method}')`)) {

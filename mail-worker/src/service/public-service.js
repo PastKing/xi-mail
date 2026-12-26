@@ -11,8 +11,9 @@ import { t } from '../i18n/i18n';
 import settingService from './setting-service';
 import reqUtils from '../utils/req-utils';
 import dayjs from 'dayjs';
-import { isDel, roleConst, userConst } from '../const/entity-const';
+import { emailConst, isDel, roleConst, userConst } from '../const/entity-const';
 import email from '../entity/email';
+import { isEmailSearch, recipientMatch } from './mail-filter-service';
 import userService from './user-service';
 import KvConst from '../const/kv-const';
 import subWorkerService from './sub-worker-service';
@@ -27,15 +28,15 @@ const publicService = {
 		if (!pattern) return sql`1=1`;
 		if (pattern.length > 512) throw new BizError(t('paramsError'));
 		const emailField = column === email.toEmail || column === email.sendEmail;
-		const isAddress = text => text.length <= 320 && !text.includes('%') && /^[^\s@]+@[^\s@]+$/.test(text);
+		const isAddress = text => !text.includes('%') && isEmailSearch(text);
 		if (emailField && isAddress(pattern)) return column === email.sendEmail
 			? sql`${column} COLLATE NOCASE = ${pattern}`
-			: sql`instr(lower(${column}), lower(${pattern})) > 0`;
+			: recipientMatch(pattern);
 		if (emailField && pattern.length > 2 && pattern.startsWith('%') && pattern.endsWith('%') && isAddress(pattern.slice(1, -1))) {
 			const address = pattern.slice(1, -1);
 			return column === email.sendEmail
 				? sql`${column} COLLATE NOCASE = ${address}`
-				: sql`instr(lower(${column}), lower(${address})) > 0`;
+				: recipientMatch(address);
 		}
 		// Keep short legacy LIKE patterns compatible. D1 rejects longer patterns;
 		// translate common long address searches to native string operations.
@@ -58,8 +59,6 @@ const publicService = {
 	async emailList(c, params) {
 
 		let { toEmail, content, subject, sendName, sendEmail, timeSort, num, size, type , isDel } = params
-
-		await subWorkerService.syncAll(c);
 
 		const query = orm(c).select({
 				emailId: email.emailId,
@@ -85,10 +84,12 @@ const publicService = {
 
 		size = Number(size);
 		num = Number(num);
+		if (!Number.isSafeInteger(size) || size < 1 || !Number.isSafeInteger(num) || num < 1 ||
+			!Number.isSafeInteger((num - 1) * size)) throw new BizError(t('paramsError'), 400);
 
 		num = (num - 1) * size;
 
-		let conditions = []
+		const conditions = [sql`(${email.status} IS NULL OR ${email.status} <> ${emailConst.status.SAVING})`];
 
 		if (toEmail) {
 			conditions.push(this.mailSearchCondition(email.toEmail, toEmail))
@@ -118,11 +119,7 @@ const publicService = {
 			conditions.push(eq(email.isDel, isDel))
 		}
 
-		if (conditions.length === 1) {
-			query.where(...conditions)
-		} else if (conditions.length > 1) {
-			query.where(and(...conditions))
-		}
+		query.where(and(...conditions));
 
 		if (timeSort === 'asc') {
 			query.orderBy(asc(email.emailId));
@@ -130,6 +127,7 @@ const publicService = {
 			query.orderBy(desc(email.emailId));
 		}
 
+		await subWorkerService.syncAll(c);
 		return query.limit(size).offset(num);
 
 	},

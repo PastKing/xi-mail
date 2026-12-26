@@ -59,6 +59,85 @@ beforeEach(()=>{
 });
 afterEach(()=>{vi.restoreAllMocks();db.close();});
 const list=(params={})=>emailService.list(c,{accountId:10,allReceive:0,type:0,size:20,timeSort:0,...params},1);
+describe('Search scope and incremental refresh',()=>{
+ it('respects the selected field even for a whole email address',async()=>{
+  const address='ops_100@example.test';
+  message(1,{subject:'Follow up '+address});
+  message(2,{send_email:address});
+  message(3,{content:address});
+  message(4,{to_email:address});
+  message(5,{to_email:'not-'+address});
+  message(6,{to_name:'Recipient test'});
+  const matches=async(searchType,keyword=address)=>(await list({searchType,keyword})).list.map(row=>row.emailId);
+  expect(await matches('subject',' '+address.toUpperCase()+' ')).toEqual([1]);
+  expect(await matches('content')).toEqual([3]);
+  expect(await matches('sender','ops_100@exam')).toEqual([2]);
+  expect(await matches('recipient')).toEqual([4]);
+  expect(await matches('all')).toEqual([4,3,2,1]);
+  expect(await matches('all','Recipient test')).toEqual([6]);
+ });
+ it('searches all sent recipients, handling legacy JSON without matching field names',async()=>{
+  const address='to@example.test';
+  const sent={type:1,to_email:'',recipient:JSON.stringify([{address:'first@other.test'},{address,name:'Team'}])};
+  message(1,sent);
+  message(2,{...sent,recipient:'not JSON'});
+  message(3,{...sent,recipient:JSON.stringify(['not-'+address])});
+  message(4,{...sent,recipient:JSON.stringify([address])});
+  message(5,{...sent,user_id:2,account_id:20});
+  const search=async keyword=>(await list({type:1,keyword,searchType:'recipient'})).list.map(row=>row.emailId);
+  expect(await search(address)).toEqual([4,1]);
+  expect(await search('team')).toEqual([1]);
+  expect(await search('address')).toEqual([]);
+  expect(await search('to@exam')).toEqual([4,3,1]);
+ });
+ it('filters mailbox addresses and names before the cursor limit, with no foreign or deleted matches',async()=>{
+  for(let id=21;id<=155;id++)insert('account',{account_id:id,user_id:1,email:id+'@test.dev',name:id>=154?'QA_%':'QA',sort:0,is_del:0});
+  insert('account',{account_id:156,user_id:1,email:'deleted@test.dev',name:'QA_%',is_del:1});
+  const page=async(keyword,accountId=0)=>(await accountService.selectList(c,{keyword,accountId,lastSort:accountId ? 0 : undefined,size:1},1)).map(a=>a.accountId);
+  expect(await page('  qa_% ')).toEqual([154]);
+  expect(await page('qa_%',154)).toEqual([155]);
+  expect(await page('qa_%',155)).toEqual([]);
+  expect(await page('foreign')).toEqual([]);
+  expect(await page('155@test.dev')).toEqual([155]);
+ });
+ it('scans a short search once, then skips old non-matches on empty polls',async()=>{
+  const params={keyword:'missing',searchType:'content',accountId:10,allReceive:0,poll:'1'};
+  for(let id=1;id<=100;id++)message(id);
+  message(101,{user_id:2,account_id:20});
+  message(102,{is_del:1});
+  await list();seen=[];
+  const baseline=db.prepare('SELECT total_changes() AS n').get().n;
+  expect(await list(params)).toMatchObject({total:0,list:[],latestEmail:{emailId:100}});
+  const scans=()=>seen.filter(q=>q.text.includes('instr(lower('));
+  expect(scans()).toHaveLength(1);
+  expect(seen.some(q=>q.text.includes('count(*)'))).toBe(false);
+  expect(await emailService.latest(c,{...params,emailId:100},1)).toEqual({list:[],cursor:100});
+  expect(scans()).toHaveLength(1);
+  expect(db.prepare('SELECT total_changes() AS n').get().n).toBe(baseline);
+  message(103);
+  expect(await emailService.latest(c,{...params,emailId:100},1)).toEqual({list:[],cursor:103});
+  const plan=db.prepare('EXPLAIN QUERY PLAN '+scans()[1].text).all(...scans()[1].args);
+  expect(plan.some(row=>row.detail.includes('idx_email_list_account'))).toBe(true);
+ });
+ it('drains bursts without skipping messages or rescanning the same filtered rows',async()=>{
+  for(let id=1;id<=45;id++)message(id,{subject:id===45?'ignored':'needle'});
+  for(const poll of [
+   emailId=>emailService.latest(c,{accountId:10,emailId,poll:'1',keyword:'needle'},1),
+   emailId=>emailService.allEmailLatest(c,{emailId,poll:'1',subject:'needle'})
+  ]){
+   const ids=[];let cursor=0;
+   for(let i=0;i<3;i++){
+    const result=await poll(cursor);
+    ids.push(...result.list.map(m=>m.emailId));cursor=result.cursor;
+   }
+   expect(ids).toEqual(Array.from({length:44},(_,i)=>i+1));
+   expect(cursor).toBe(45);
+   expect(await poll(cursor)).toEqual({list:[],cursor});
+  }
+  const legacy=await emailService.latest(c,{accountId:10,emailId:0},1);
+  expect(legacy).toHaveLength(20);expect(legacy[0].emailId).toBe(45);
+ });
+});
 
 describe('Indexed mailbox queries and safe list previews',()=>{
  it('searches subject, sender, recipient and body without crossing mailbox ownership',async()=>{
@@ -183,20 +262,39 @@ describe('Admin mail loading performance',()=>{
    expect(rows.every(m=>m.content===null)).toBe(true);
   }
  });
- it('uses the same bounded previews and groups starred attachments in one lookup',async()=>{
+ it('uses one indexed read for an admin search page with 50 messages and attachments',async()=>{
+  for(let i=1;i<=51;i++)message(i);
+  insert('attachments',{att_id:1,email_id:50,type:0,filename:'报价 "A".pdf',mime_type:'application/pdf',size:23,key:'attachments/a'});
+  insert('attachments',{att_id:2,email_id:50,type:1,content_id:'embedded'});
+  insert('attachments',{att_id:3,email_id:50,type:0,status:'purged'});
+  insert('attachments',{att_id:4,email_id:51,type:0});
+  const params={type:'receive',accountEmail:'own@exam',searchType:'account',size:50,emailId:51,skipStats:'1'};
+  await emailService.allList(c,params);
+  seen.length=0;
+  const result=await emailService.allList(c,params);
+  expect(result.list).toHaveLength(50);
+  expect(result.total).toBeNull();
+  expect(result.list[0].attList).toEqual([expect.objectContaining({attId:1,emailId:50,filename:'报价 "A".pdf',mimeType:'application/pdf',size:23,key:'attachments/a'})]);
+  expect(result.list.slice(1).every(row=>row.attList.length===0)).toBe(true);
+  expect(attService.selectByEmailIds).not.toHaveBeenCalled();
+  expect(seen).toHaveLength(1);
+  const plan=db.prepare('EXPLAIN QUERY PLAN '+seen[0].text).all(...seen[0].args);
+  expect(plan.some(row=>row.detail.includes('idx_att_email_id'))).toBe(true);
+ });
+ it('uses the same bounded previews and groups starred attachments without a second lookup',async()=>{
   for(let i=1;i<=53;i++){
    message(i,{text:'',content:'<p>Star&#160;'+i+'</p>'});
    insert('star',{star_id:i,user_id:1,email_id:i});
   }
-  attService.selectByEmailIds.mockResolvedValue([{emailId:53,attId:1},{emailId:52,attId:2},{emailId:53,attId:3}]);
+  for(const [att_id,email_id] of [[1,53],[2,52],[3,53]])insert('attachments',{att_id,email_id,type:0});
   const {list:rows}=await starService.list(c,{size:500},1);
   expect(rows).toHaveLength(50);
   expect(rows[0].text).toBe('Star 53');
   expect(rows[0].attList.map(a=>a.attId)).toEqual([1,3]);
   expect(rows[2].attList).toEqual([]);
-  expect(attService.selectByEmailIds).toHaveBeenCalledTimes(1);
+  expect(attService.selectByEmailIds).not.toHaveBeenCalled();
   expect((await starService.list(c,{emailId:1,size:20},1)).list).toEqual([]);
-  expect(attService.selectByEmailIds).toHaveBeenCalledTimes(1);
+  expect(attService.selectByEmailIds).not.toHaveBeenCalled();
  });
  it('preserves inline words, split entities and whole characters at preview boundaries',async()=>{
   message(1,{text:'',content:'<p>'+' '.repeat(1018)+'A&amp;B <b>re</b>ad</p>'});

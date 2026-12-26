@@ -66,6 +66,34 @@ afterEach(() => { vi.restoreAllMocks(); sql.close(); });
 const users = params => userService.list(c, { num: 1, size: 15, status: -1, ...params });
 const mails = params => emailService.allList(c, { emailId: 0, size: 20, timeSort: 0, type: 'all', ...params });
 
+it('matches partial domains and keeps totals, deleted counts and bindings for alias searches',async()=>{
+  insert('account',{account_id:2,user_id:2,email:'old@example.com',is_del:1});
+  insert('email',{email_id:6,user_id:2,account_id:1,type:1,status:1,is_del:1});
+  insert('email',{email_id:7,user_id:2,account_id:1,type:0,status:0,is_del:1});
+  const result=await users({email:' alias@EXAM '});
+  expect(result.total).toBe(1);
+  expect(result.list[0]).toMatchObject({userId:2,receiveEmailCount:2,sendEmailCount:1,delReceiveEmailCount:1,delSendEmailCount:1,accountCount:1,delAccountCount:1});
+  expect(result.list[0].oauthBindings).toHaveLength(3);
+  const roles=roleService.selectByIdsHasPermKey;
+  roles.mockClear();
+  expect(await users({email:'unmatched'})).toEqual({list:[],total:0});
+  expect(roles).not.toHaveBeenCalled();
+  expect(await users({email:'  ',size:2,num:4})).toEqual({list:[],total:5});
+});
+
+it('matches sent To addresses in admin and public queries without including similar addresses',async()=>{
+  const recipient=JSON.stringify([{address:'a@test.dev'},{address:'next@example.test'}]);
+  insert('email',{email_id:6,user_id:2,account_id:1,type:1,status:1,is_del:0,recipient,to_email:''});
+  insert('email',{email_id:7,user_id:2,account_id:1,type:1,status:1,is_del:0,to_email:'notnext@example.test'});
+  const address='NEXT@example.test';
+  expect((await mails({accountEmail:address})).list.map(row=>row.emailId)).toEqual([6]);
+  expect((await mails({accountEmail:' sender@exa '})).total).toBe(3);
+  expect((await mails({subject:'  Test mail  '})).total).toBe(3);
+  expect((await publicService.emailList(c,{toEmail:address})).map(row=>row.emailId)).toEqual([6]);
+  expect((await publicService.emailList(c,{subject:'%est mail%'})).map(row=>row.emailId)).toEqual([4,2,1]);
+  await expect(publicService.emailList(c,{size:-1})).rejects.toThrow();
+});
+
 it.skipIf(!DatabaseSync)('offers mailbox creation only on unassigned mail without an active matching mailbox', async()=>{
   insert('email',{email_id:6,user_id:0,account_id:0,type:0,status:7,is_del:0,to_email:'NewBox@example.com'});
   insert('email',{email_id:7,user_id:0,account_id:0,type:0,status:7,is_del:0,to_email:'ALIAS@example.com'});
@@ -223,6 +251,16 @@ describe.skipIf(!DatabaseSync)('Admin mail filters', () => {
     const params = { type: 'receive', hasAttachments: '1', hasCode: '1', deliveryStatus: '0' };
     expect((await mails(params)).list.map(row => row.emailId)).toEqual([1]);
     expect((await emailService.allEmailLatest(c, { emailId: 0, ...params })).map(row => row.emailId)).toEqual([1]);
+  });
+  it('searches both sides of an address and keeps the sender-only filter distinct', async () => {
+    sql.exec("UPDATE email SET to_email='sender@example.org' WHERE email_id=5");
+    for (const accountEmail of ['SENDER@EXAMPLE.ORG', 'sendER@']) {
+      const result = await mails({ type:'receive', searchType:'account', accountEmail });
+      expect(result.list.map(row => row.emailId)).toEqual([5, 2, 1]);
+      expect(result.total).toBe(3);
+    }
+    const sender = await mails({type:'receive', senderExact:'sender@example.org'});
+    expect(sender.list.map(row => row.emailId)).toEqual([2, 1]);
   });
   it('preserves total counts across cursors and combines sender, recipient and delivery status', async () => {
     const result = await mails({ type: 'send', deliveryStatus: '3', sendEmail: 'sender@', toEmail: 'alias@' });

@@ -30,6 +30,7 @@
       </el-tooltip>
       <el-input
         v-model="searchKeyword"
+        maxlength="512"
         :placeholder="$t('searchAccountPlaceholder')"
         :aria-label="$t('searchAccountPlaceholder')"
         class="search-input"
@@ -166,7 +167,7 @@
         </div>
 
         <!-- No search results -->
-        <div v-if="searchKeyword && filteredAccounts.length === 0 && !loading" class="empty-search">
+        <div v-if="searchKeyword.trim() && filteredAccounts.length === 0 && !loading && !searchPending" class="empty-search">
           <Icon icon="mingcute:search-line" width="22" height="22" />
           <span>{{ $t('noAccountsFound') }}</span>
         </div>
@@ -202,7 +203,7 @@
         <div class="foot-tip" v-if="noLoading && accounts.length > 0 && !searchKeyword">
           {{ accounts.length }} {{ $t('accountTotal') }}
         </div>
-        <div class="empty" v-if="noLoading && accounts.length === 0">
+        <div class="empty" v-if="noLoading && accounts.length === 0 && !searchKeyword.trim()">
           <el-empty :image-size="40" :description="$t('noMessagesFound')"/>
         </div>
       </div>
@@ -281,7 +282,7 @@
 import { Icon } from "@iconify/vue";
 import MailShareDialog from '@/components/MailShareDialog.vue';
 import MailboxFolders from './MailboxFolders.vue';
-import { nextTick, reactive, ref, computed, watch } from "vue";
+import { nextTick, reactive, ref, computed, watch, onBeforeUnmount } from "vue";
 import {
   accountList,
   accountAdd,
@@ -340,8 +341,10 @@ const addForm = reactive({
   suffix: settingStore.domainList[0]
 });
 let skeletonRows = 8;
-const queryParams = { size: 100 };
+const queryParams = { size: 100, keyword: '' };
 let listGeneration = 0;
+let searchTimer;
+const searchPending = ref(false);
 
 const transferShow = ref(false);
 const transferLoading = ref(false);
@@ -350,8 +353,8 @@ const transferTargetId = ref('');
 
 // Filtered accounts based on search keyword
 const filteredAccounts = computed(() => {
-  if (!searchKeyword.value) return accounts;
-  const kw = searchKeyword.value.toLowerCase();
+  const kw = searchKeyword.value.trim().toLowerCase();
+  if (!kw) return accounts;
   return accounts.filter(a =>
     a.email.toLowerCase().includes(kw) ||
     (a.name && a.name.toLowerCase().includes(kw))
@@ -379,8 +382,19 @@ if (hasPerm('account:query')) {
 }
 
 watch(() => accountStore.changeUserAccountName, () => {
-  if (accounts[0]) accounts[0].name = accountStore.changeUserAccountName;
+  const primary = accounts.find(item => item.accountId === userStore.user.account?.accountId);
+  if (primary) primary.name = accountStore.changeUserAccountName;
 });
+
+watch(() => searchKeyword.value.trim(), keyword => {
+  clearTimeout(searchTimer);
+  searchPending.value = false;
+  scrollbarRef.value?.setScrollTop?.(0);
+  if (!hasPerm('account:query') || (!queryParams.keyword && noLoading.value) || queryParams.keyword === keyword) return;
+  searchPending.value = true;
+  searchTimer = setTimeout(() => refresh(true), keyword ? 260 : 0);
+});
+onBeforeUnmount(() => { clearTimeout(searchTimer); listGeneration++; });
 
 watch(selectedFolder, () => refresh());
 
@@ -466,7 +480,10 @@ function remove(acc) {
   });
 }
 
-function refresh() {
+function refresh(preserveSelection = false) {
+  clearTimeout(searchTimer);
+  searchPending.value = false;
+  queryParams.keyword = searchKeyword.value.trim();
   listGeneration++;
   loading.value = false;
   followLoading.value = false;
@@ -477,7 +494,7 @@ function refresh() {
   getSkeletonRows();
   scrollbarRef.value.setScrollTop(0);
   accounts.splice(0, accounts.length);
-  getAccountList();
+  getAccountList(preserveSelection === true);
 }
 
 function setFolderMenuPosition(event) {
@@ -582,20 +599,22 @@ async function copyAccount(email) {
   }
 }
 
-function getAccountList() {
-  if (loading.value || followLoading.value || noLoading.value) return;
+function getAccountList(preserveSelection = false) {
+  if (loading.value || followLoading.value || noLoading.value || searchPending.value) return;
   const generation = listGeneration;
   if (accounts.length === 0) { loading.value = true; }
   else { followLoading.value = true; }
   let start = Date.now();
   const accountId = accounts.length > 0 ? accounts.at(-1).accountId : 0;
   const lastSort = accounts.length > 0 ? accounts.at(-1).sort : null;
-  accountList(accountId, queryParams.size, lastSort, selectedFolder.value, accounts.at(-1)?.folderPosition ?? 0).then(async list => {
+  accountList(accountId, queryParams.size, lastSort, selectedFolder.value, accounts.at(-1)?.folderPosition ?? 0, queryParams.keyword).then(async list => {
     let duration = Date.now() - start;
     if (duration < 200) await sleep(200 - duration);
     if (generation !== listGeneration) return;
     if (list.length < queryParams.size) noLoading.value = true;
-    if (accounts.length === 0 && list[0]) changeAccount(list.find(item => item.accountId === accountStore.currentAccountId) || list[0]);
+    if (!preserveSelection && !searchKeyword.value.trim() && accounts.length === 0 && list[0]) {
+      changeAccount(list.find(item => item.accountId === accountStore.currentAccountId) || list[0]);
+    }
     accounts.push(...list);
     loading.value = false;
     followLoading.value = false;

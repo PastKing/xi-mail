@@ -26,10 +26,13 @@ const securityRateLimit = {
       ON CONFLICT(bucket) DO UPDATE SET
         attempts = CASE WHEN expires_at <= ? THEN 1 ELSE attempts + 1 END,
         expires_at = CASE WHEN expires_at <= ? THEN excluded.expires_at ELSE expires_at END
-      RETURNING attempts, expires_at`).bind(key, now + windowSeconds, now, now).first();
-    if (row.attempts > limit) {
+      WHERE expires_at <= ? OR attempts < ?
+      RETURNING attempts, expires_at`).bind(key, now + windowSeconds, now, now, now, limit).first();
+    // Once capped, the UPSERT does not rewrite the counter or its expiry index.
+    if (!row || row.attempts > limit) {
+      const blocked = row ?? await c.env.db.prepare('SELECT expires_at FROM security_rate_limit WHERE bucket = ?').bind(key).first();
       const error = new BizError(t('tooManyAttempts'), 429);
-      error.retryAfter = Math.max(1, row.expires_at - now);
+      error.retryAfter = Math.max(1, (blocked?.expires_at ?? now) - now);
       throw error;
     }
   },

@@ -1,9 +1,10 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useServerStore } from '@/store/server.js';
 import { useUserStore } from '@/store/user.js';
-import { avatarHash, EXAMPLE_AVATAR_VARIANT } from '@/utils/avatar.js';
+import { avatarHash, avatarLook, preferredAvatar, randomAvatar } from '@/utils/avatar.js';
 
 const CHANGE_EVENT = 'xi-mail:avatar-change';
+const recentLooks = new Map();
 
 export function useAvatarPreference() {
   const serverStore = useServerStore();
@@ -14,7 +15,8 @@ export function useAvatarPreference() {
   });
   const variant = ref('');
   const key = computed(() => `xi-mail:avatar:${avatarHash(owner.value).toString(36)}`);
-  const seed = computed(() => `${owner.value}:${variant.value}`);
+  const avatar = computed(() => preferredAvatar(owner.value, variant.value));
+  const original = computed(() => preferredAvatar(owner.value, ''));
 
   const readVariant = () => {
     try { variant.value = localStorage.getItem(key.value) || ''; }
@@ -31,11 +33,14 @@ export function useAvatarPreference() {
   window.addEventListener(CHANGE_EVENT, syncVariant);
   window.addEventListener('storage', syncStorage);
 
-  function shuffle() {
-    const bytes = crypto.getRandomValues(new Uint32Array(2));
-    variant.value = variant.value !== EXAMPLE_AVATAR_VARIANT && bytes[0] % 8 === 0
-      ? EXAMPLE_AVATAR_VARIANT
-      : [...bytes].map(value => value.toString(36)).join('-');
+  function generate(current) {
+    const recent = [avatarLook(current), ...(recentLooks.get(key.value) || [])].slice(0, 12);
+    recentLooks.set(key.value, recent);
+    return randomAvatar(current, recent);
+  }
+
+  function save(value) {
+    variant.value = JSON.stringify(value);
     try { localStorage.setItem(key.value, variant.value); } catch {}
     window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: { key: key.value, value: variant.value } }));
   }
@@ -45,5 +50,5 @@ export function useAvatarPreference() {
     window.removeEventListener('storage', syncStorage);
   });
 
-  return { seed, shuffle };
+  return { avatar, original, generate, save, owner };
 }

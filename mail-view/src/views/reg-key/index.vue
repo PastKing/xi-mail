@@ -166,6 +166,7 @@ const addLoading = ref(false)
 const showAdd = ref(false)
 const editTarget = ref(null)
 const regKeyLoading = ref(true)
+let listRequest = 0
 const regKeyFirst = ref(true)
 const showRegKeyHistory = ref(false)
 const historyList = ref([])
@@ -282,12 +283,16 @@ function search() {
 }
 
 function getList(showLoading = false) {
+  const request = ++listRequest
   if (showLoading) {
     regKeyLoading.value = true
   }
   regKeyList(params).then(list => {
+    if (request !== listRequest) return
     regKeyData.length = 0
     regKeyData.push(...list)
+  }).catch(() => { /* The request interceptor displays the error. */ }).finally(() => {
+    if (request !== listRequest) return
     regKeyLoading.value = false
     setTimeout(() => {
       regKeyFirst.value = false

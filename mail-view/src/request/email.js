@@ -9,7 +9,7 @@ export function emailDelete(emailIds) {
 }
 
 export function emailLatest(emailId, accountId, allReceive, filters = {}) {
-    return http.get('/email/latest', {params: {...filters, emailId, accountId, allReceive}, noMsg: true, timeout: 35 * 1000})
+    return http.get('/email/latest', {params: {...filters, emailId, accountId, allReceive, poll: 1}, noMsg: true, timeout: 35 * 1000})
 }
 
 export function emailRead(emailIds) {

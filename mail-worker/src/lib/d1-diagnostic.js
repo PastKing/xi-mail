@@ -10,6 +10,8 @@ export function d1Diagnostic(error) {
 	const text = messages.join(' ');
 	if (!/D1_ERROR|D1_EXEC_ERROR|SQLITE_/.test(text) && !frames.some(frame => frame.startsWith('cloudflare-internal:d1-api'))) return null;
 	const category = [
+		[/exceeded D1's free tier daily row write limit/i, 'daily-write-limit'],
+		[/exceeded D1's free tier daily row read limit/i, 'daily-read-limit'],
 		[/too many SQL variables|too many bound parameters/i, 'parameter-limit'],
 		[/overloaded|SQLITE_BUSY|database is locked/i, 'busy'],
 		[/timeout|timed out/i, 'timeout'],

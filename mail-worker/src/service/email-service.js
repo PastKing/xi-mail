@@ -2,6 +2,7 @@ import { inList } from '../lib/d1-list';
 import orm from '../entity/orm';
 import email from '../entity/email';
 import { emailBriefColumns, applyMailPreviews } from '../lib/email-list-columns';
+import { readMailList } from '../lib/mail-list-read';
 import { attConst, emailConst, isDel, settingConst } from '../const/entity-const';
 import { and, desc, eq, gt, lt, count, asc, sql, ne, or, lte, gte } from 'drizzle-orm';
 import { star } from '../entity/star';
@@ -32,6 +33,7 @@ import permService from './perm-service';
 import subWorkerService from './sub-worker-service';
 import queenSmtpService from './queen-smtp-service';
 import sendflareService from './sendflare-service';
+import smtpDogService from './smtpdog-service';
 import domainUtils from '../utils/domain-uitls';
 import { hasAdminMailSearch, mailFilterConditions, personalMailConditions } from './mail-filter-service';
 import { ensureMailIndexes } from './mail-index-service';
@@ -49,6 +51,21 @@ const adminMailColumns = {
 		ELSE 0 END`.mapWith(Boolean),
 };
 
+// Older clients expect the newest 20 rows as an array. New clients drain
+// the oldest unseen rows first so a burst of arrivals cannot skip a page.
+function pollPage(list, cursor, through) {
+	const last = list.at(-1)?.emailId ?? cursor;
+	return { list, cursor: list.length === 20 ? last : Math.max(last, through) };
+}
+
+function latestAdminReceipt(c, after = 0) {
+	return readMailList(orm(c).select({
+		emailId: email.emailId, accountId: email.accountId, userId: email.userId
+	}).from(email)
+		.where(and(eq(email.type, emailConst.type.RECEIVE), ne(email.status, emailConst.status.SAVING), gt(email.emailId, after)))
+		.orderBy(desc(email.emailId)).limit(1), 'get');
+}
+
 const emailService = {
 
 	async list(c, params, userId) {
@@ -62,21 +79,7 @@ const emailService = {
 		accountId = Number(accountId);
 		allReceive = Number(allReceive);
 
-		if (size > 50) {
-			size = 50;
-		}
-
 		const firstPage = !emailId;
-
-		if (!emailId) {
-
-			if (timeSort) {
-				emailId = 0;
-			} else {
-				emailId = 9999999999;
-			}
-
-		}
 
 		if (accountId > 0) {
 			const accountRow = await accountService.selectOwnedById(c, accountId, userId);
@@ -84,13 +87,23 @@ const emailService = {
 			if (isNaN(allReceive)) allReceive = accountRow.allReceive;
 		} else if (isNaN(allReceive)) allReceive = 1;
 
-		if (firstPage && Number(type) === emailConst.type.RECEIVE) {
+		const filters = personalMailConditions(c, { ...params, type, accountId, allReceive }, userId);
+		const scope = personalMailConditions(c, { type, accountId, allReceive }, userId);
+		const searching = filters.length > scope.length;
+		if (firstPage && !searching && Number(type) === emailConst.type.RECEIVE) {
 			await subWorkerService.syncAll(c);
 		}
 
 		await starSchemaService.ensure(c);
-		const filters = personalMailConditions(c, { ...params, type, accountId, allReceive }, userId);
-		const skipStats = emailId !== 9999999999 && !firstPage && (params.skipStats === '1' || params.skipStats === true);
+		const skipStats = !firstPage && (params.skipStats === '1' || params.skipStats === true);
+		// Snapshot the mailbox before a filtered scan. Polls need not rescan old
+		// non-matches, even if this search returns no rows.
+		const reuseFirst = firstPage && !timeSort && !searching;
+		let latestEmail = skipStats || reuseFirst ? null : await readMailList(orm(c).select({
+			emailId: email.emailId, accountId: email.accountId, userId: email.userId
+		}).from(email).innerJoin(account, eq(account.accountId,email.accountId))
+			.where(and(...scope, eq(account.isDel,isDel.NORMAL)))
+			.orderBy(desc(email.emailId)).limit(1), 'get');
 		const query = orm(c)
 			.select({
 				...emailBriefColumns,
@@ -110,7 +123,7 @@ const emailService = {
 			.where(
 				and(
 					...filters,
-					timeSort ? gt(email.emailId, emailId) : lt(email.emailId, emailId),
+					firstPage ? undefined : timeSort ? gt(email.emailId, emailId) : lt(email.emailId, emailId),
 					eq(account.isDel, isDel.NORMAL)
 				)
 			);
@@ -121,33 +134,17 @@ const emailService = {
 			query.orderBy(desc(email.emailId));
 		}
 
-		const list = await query.limit(size).all();
-
-		const totalRow = skipStats ? null : await orm(c).select({ total: count() }).from(email)
-			.innerJoin(
-				account,
-				eq(account.accountId, email.accountId)
-			)
-			.where(
-				and(
-					...filters,
-					eq(account.isDel, isDel.NORMAL)
-				)
-		).get();
-
-		let latestEmail = skipStats ? null : await orm(c).select({
-			emailId: email.emailId,
-			accountId: email.accountId,
-			userId: email.userId
-		}).from(email).innerJoin(account, eq(account.accountId,email.accountId)).where(
-			and(
-				...filters, eq(account.isDel,0)
-			))
-			.orderBy(desc(email.emailId)).limit(1).get();
+		const list = await readMailList(query.limit(firstPage ? size + 1 : size));
+		const complete = firstPage && list.length <= size;
+		if (list.length > size) list.pop();
+		const total = skipStats ? null : complete ? list.length : (await readMailList(orm(c)
+			.select({ total: count() }).from(email).innerJoin(account, eq(account.accountId, email.accountId))
+			.where(and(...filters, eq(account.isDel, isDel.NORMAL))), 'get')).total;
+		if (reuseFirst && list.length) latestEmail = { emailId: list[0].emailId, accountId: list[0].accountId, userId };
 
 		for (const item of list) item.isStar = item.starId != null ? 1 : 0;
 
-		await this.emailAddAtt(c, list);
+		applyMailPreviews(list);
 
 		if (!latestEmail && !skipStats) {
 			latestEmail = {
@@ -157,7 +154,7 @@ const emailService = {
 			}
 		}
 
-		return { list, total: totalRow?.total ?? null, latestEmail };
+		return { list, total, latestEmail };
 	},
 
 	async delete(c, params, userId) {
@@ -193,18 +190,21 @@ const emailService = {
 		const resendToken = setting.resendTokens?.[domain];
 		const queenToken = setting.queenTokens?.[domain];
 		const flareToken = setting.sendflareTokens?.[domain];
+		const dogToken = setting.smtpDogTokens?.[domain];
 		const preferred = setting.sendProviders?.[domain];
 
 		const resend = resendToken ? { type: 'resend', token: resendToken } : null;
 		const queen = queenToken ? { type: 'queensmtp', token: queenToken } : null;
 		const flare = flareToken ? { type: 'sendflare', token: flareToken } : null;
+		const smtpdog = dogToken ? { type: 'smtpdog', token: dogToken } : null;
 		const cloudflare = preferred === 'cloudflare'
 			? (typeof emailBinding?.send === 'function' ? { type: 'cloudflare' } : null)
 			: null;
 
 		if (preferred === 'cloudflare' && !cloudflare) throw new BizError(t('cloudflareEmailNotConfigured'), 503);
 
-		let provider = ({ resend, queensmtp: queen, sendflare: flare, cloudflare })[preferred] || resend || queen || flare;
+		if (preferred === 'smtpdog' && !smtpdog) throw BizError.translated('smtpDogInvalidKey', 400);
+		let provider = ({ resend, queensmtp: queen, sendflare: flare, smtpdog, cloudflare })[preferred] || resend || queen || flare || smtpdog;
 
 		//QueenSMTP 不支持附件，有附件时换用 Resend
 		if (provider?.type === 'queensmtp' && hasAttachments) {
@@ -258,7 +258,7 @@ const emailService = {
 		if (receiveEmail.length + cc.length + bcc.length > 100) throw new BizError(t('invalidRecipient'), 400);
 		const allRecipients = [...receiveEmail, ...cc, ...bcc];
 
-		const setting = await settingService.query(c);
+		const setting = await settingService.sending(c);
 		const { r2Domain, send, domainList } = setting;
 
 		//判断是否关闭发件功能
@@ -365,15 +365,24 @@ const emailService = {
 		let resendResult = {};
 		let providerMessage = null;
 
-		//存在站外时邮箱全部交给该域名的发件服务
-		if (!allInternal && provider.type === 'queensmtp') {
-
-			//QueenSMTP 不支持 cid 内嵌图片，正文图片换成可公开访问的地址（图片在发件后写入存储，收件人打开时已可访问）
+		if (provider?.type === 'smtpdog') {
+			smtpDogService.validate({ to: receiveEmail, cc, bcc, attachments, subject, text, html, name });
+		}
+		// 不支持 CID 的服务使用单张图片的独立链接，不向收件人传递登录会话。
+		let linkedHtml = html;
+		if (provider?.type === 'queensmtp' || provider?.type === 'smtpdog') {
 			const baseUrl = domainUtils.toOssDomain(r2Domain) || new URL(c.req.url).origin;
 			const outgoingUrls={};
 			for (const image of imageDataList) outgoingUrls[image.key]=await outboundImage.issue(c,image.key,userId);
-			const queenHtml = rewriteAttachmentImages(this.imgReplace(html, imageDataList, r2Domain),outgoingUrls).replace(/{{domain}}/g, baseUrl + '/');
+			linkedHtml = rewriteAttachmentImages(this.imgReplace(html, imageDataList, r2Domain),outgoingUrls).replace(/{{domain}}/g, baseUrl + '/');
+		}
 
+		if (provider?.type === 'smtpdog') {
+			const id = await smtpDogService.send(provider.token, {
+				from: accountRow.email, name, to: receiveEmail, subject, html: linkedHtml, text,
+			});
+			resendResult = { data: { id: 'smtpdog:' + id } };
+		} else if (provider?.type === 'queensmtp') {
 			const { ids, failed } = await queenSmtpService.send(provider.token, {
 				from: accountRow.email,
 				fromName: name,
@@ -381,7 +390,7 @@ const emailService = {
 				cc,
 				bcc,
 				subject,
-				html: queenHtml,
+				html: linkedHtml,
 				text,
 				inReplyTo: sendType === 'reply' ? emailRow.messageId : null,
 			});
@@ -735,26 +744,37 @@ const emailService = {
 			allReceive = accountRow.allReceive;
 		}
 
-		await subWorkerService.syncAll(c);
 		const filters = personalMailConditions(c, { ...params, accountId, allReceive, type: 0 }, userId);
+		const scope = personalMailConditions(c, { accountId, allReceive, type: 0 }, userId);
+		if (filters.length === scope.length) await subWorkerService.syncAll(c);
+		const polling = params.poll === '1';
+		const cursor = Number(emailId) || 0;
+		let through = cursor;
+		if (polling && filters.length > scope.length) {
+			const newest = await readMailList(orm(c).select({ id: email.emailId }).from(email)
+				.innerJoin(account, eq(account.accountId, email.accountId))
+				.where(and(...scope, gt(email.emailId, cursor), eq(account.isDel, isDel.NORMAL)))
+				.orderBy(desc(email.emailId)).limit(1), 'get');
+			if (!newest) return { list: [], cursor };
+			through = newest.id;
+		}
 
-		let list = await orm(c).select({...emailBriefColumns}).from(email)
+		const list = await readMailList(orm(c).select({...emailBriefColumns}).from(email)
 			.innerJoin(
 				account,
 				eq(account.accountId, email.accountId)
 			)
 			.where(
 				and(
-					gt(email.emailId, emailId),
+					gt(email.emailId, cursor),
 					...filters,
 					eq(account.isDel, isDel.NORMAL),
 				))
-			.orderBy(desc(email.emailId))
-			.limit(20);
+			.orderBy(polling ? asc(email.emailId) : desc(email.emailId))
+			.limit(20));
 
-		await this.emailAddAtt(c, list);
-
-		return list;
+		applyMailPreviews(list);
+		return polling ? pollPage(list, cursor, through) : list;
 	},
 
 	async physicsDelete(c, params) {
@@ -778,20 +798,20 @@ const emailService = {
 		}).where(eq(email.resendEmailId, resendEmailId)).returning().get();
 	},
 
-	async selectUserEmailCountList(c, userIds, type, del = isDel.NORMAL) {
+	async selectUserEmailCountList(c, userIds) {
 		const result = await orm(c)
 			.select({
 				userId: email.userId,
+				type: email.type,
+				deleted: email.isDel,
 				count: count(email.emailId)
 			})
 			.from(email)
 			.where(and(
 				inList(email.userId, userIds),
-				eq(email.type, type),
-				eq(email.isDel, del),
 				ne(email.status, emailConst.status.SAVING),
 			))
-			.groupBy(email.userId);
+			.groupBy(email.userId, email.type, email.isDel);
 		return result;
 	},
 
@@ -803,7 +823,7 @@ const emailService = {
 		const ascending = Boolean(Number(params.timeSort));
 		const searching = hasAdminMailSearch(params);
 		const skipStats = Boolean(cursor) && (params.skipStats === '1' || params.skipStats === true);
-		const countFromPage = !cursor && searching;
+		const countFromPage = !cursor;
 		const filters = mailFilterConditions(c, params);
 		if (!cursor && !searching) await subWorkerService.syncInBackground(c);
 
@@ -816,32 +836,17 @@ const emailService = {
 			.leftJoin(user, eq(email.userId, user.userId))
 			.where(and(cursorFilter, ...filters))
 			.orderBy(ascending ? asc(email.emailId) : desc(email.emailId))
-			.limit(countFromPage ? size + 1 : size).all();
-		const list = await listQuery;
-		let totalRow = null;
-		if (!skipStats && !countFromPage) totalRow = await countQuery.where(and(...filters)).get();
-		const latest = skipStats ? null : await db.select({
-			emailId: email.emailId,
-			accountId: email.accountId,
-			userId: email.userId
-		}).from(email)
-			.where(and(
-				eq(email.type, emailConst.type.RECEIVE),
-				ne(email.status, emailConst.status.SAVING)
-			))
-			.orderBy(desc(email.emailId)).limit(1).get();
-		let total = totalRow?.total ?? null;
-		if (countFromPage) {
-			// A short first page already contains every match, including an empty result.
-			if (list.length <= size) total = list.length;
-			else list.pop();
-		}
-		let overflowTotal = null;
-		if (countFromPage && total === null) overflowTotal = await countQuery.where(and(...filters)).get();
-		await this.emailAddAtt(c, list);
+			.limit(countFromPage ? size + 1 : size);
+		const latest = skipStats ? null : await latestAdminReceipt(c);
+		const list = await readMailList(listQuery);
+		const complete = countFromPage && list.length <= size;
+		if (list.length > size) list.pop();
+		const total = skipStats ? null : complete ? list.length
+			: (await readMailList(countQuery.where(and(...filters)), 'get')).total;
+		applyMailPreviews(list);
 		const latestEmail = latest ?? (skipStats ? null : { emailId: 0, accountId: 0, userId: 0 });
 
-		return { list, total: total ?? overflowTotal?.total ?? null, latestEmail };
+		return { list, total, latestEmail };
 	},
 
 	async allEmailLatest(c, params) {
@@ -850,39 +855,29 @@ const emailService = {
 		const { emailId } = params;
 		const conditions = mailFilterConditions(c, { ...params, type: 'receive' });
 
-		if (!hasAdminMailSearch(params)) await subWorkerService.syncAll(c);
+		const polling = params.poll === '1';
+		const cursor = Number(emailId) || 0;
+		const searching = hasAdminMailSearch(params);
+		if (!searching) await subWorkerService.syncAll(c);
+		let through = cursor;
+		if (polling && (searching || conditions.length > 2)) {
+			const newest = await latestAdminReceipt(c, cursor);
+			if (!newest) return { list: [], cursor };
+			through = newest.emailId;
+		}
 
-		let list = await orm(c).select(adminMailColumns).from(email)
+		const list = await readMailList(orm(c).select(adminMailColumns).from(email)
 			.leftJoin(user, eq(email.userId, user.userId))
 			.where(
 				and(
-					gt(email.emailId, Number(emailId) || 0),
+					gt(email.emailId, cursor),
 					...conditions
 				))
-			.orderBy(desc(email.emailId))
-			.limit(20);
+			.orderBy(polling ? asc(email.emailId) : desc(email.emailId))
+			.limit(20));
 
-		await this.emailAddAtt(c, list);
-
-		return list;
-	},
-
-	async emailAddAtt(c, list) {
 		applyMailPreviews(list);
-
-		const emailIds = list.map(item => item.emailId);
-
-		if (emailIds.length > 0) {
-
-			const attList = await attService.selectByEmailIds(c, emailIds);
-
-			const grouped = new Map();
-			for (const attachment of attList) {
-				if (!grouped.has(attachment.emailId)) grouped.set(attachment.emailId, []);
-				grouped.get(attachment.emailId).push(attachment);
-			}
-			for (const message of list) message.attList = grouped.get(message.emailId) || [];
-		}
+		return polling ? pollPage(list, cursor, through) : list;
 	},
 
 	async restoreByUserId(c, userId) {

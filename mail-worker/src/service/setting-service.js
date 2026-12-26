@@ -17,6 +17,7 @@ import oauthConfigService from './oauth-config-service';
 import { OAUTH_PROVIDERS } from '../const/oauth-providers';
 import webhookConfig from './resend-webhook-config-service';
 import sendflareService from './sendflare-service';
+import smtpDogService from './smtpdog-service';
 import translationService from './translation-service';
 import { feishuSettings, saveFeishuSettings } from './feishu-service';
 import {readLoadingStyle, saveLoadingStyle} from './loading-style';
@@ -24,7 +25,7 @@ import attachmentPolicyService from './attachment-policy-service';
 import {readCleanupPolicy,saveCleanupPolicy} from './cleanup-policy';
 import {ensureStorageColumns,normalizeStoragePrefix,normalizeR2Domain,validateS3Config,objectProxyBase} from './storage-config-service';
 
-const SEND_PROVIDERS = ['resend', 'queensmtp', 'sendflare', 'cloudflare'];
+const SEND_PROVIDERS = ['resend', 'queensmtp', 'sendflare', 'smtpdog', 'cloudflare'];
 
 function generateToken(len = 32) {
 	const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -181,10 +182,15 @@ const settingService = {
 		return {loginVerify, loginVerifyCount};
 	},
 
+	async sending(c) {
+		const [settings, smtpDogTokens] = await Promise.all([this.query(c), smtpDogService.tokens(c)]);
+		return { ...settings, smtpDogTokens };
+	},
+
 	async get(c, showSiteKey = false) {
 
 		const [settings, recordList, tgMsgCode, loginPolicy, feishuConfig, loadingStyle, attachmentPolicy, attachmentUsage, board] = await Promise.all([
-			this.query(c),
+			this.sending(c),
 			verifyRecordService.selectListByIP(c),
 			this.telegramCodeEnabled(c),
 			this.loginVerificationPolicy(c),
@@ -214,6 +220,7 @@ const settingService = {
 			settingRow.queenTokens[key] = `${settingRow.queenTokens[key].slice(0, 12)}******`;
 		});
 		settingRow.sendflareTokens = Object.fromEntries(Object.keys(settingRow.sendflareTokens || {}).map(domain => [domain, '******']));
+		settingRow.smtpDogTokens = Object.fromEntries(Object.keys(settingRow.smtpDogTokens).map(domain => [domain, '******']));
 		settingRow.cloudflareEmailAvailable = typeof c.env.EMAIL?.send === 'function';
 
 		settingRow.s3AccessKey = settingRow.s3AccessKey ? `${settingRow.s3AccessKey.slice(0, 12)}******` : null;
@@ -347,6 +354,9 @@ const settingService = {
 		}
 		const sendflareInput = params.sendflareTokens;
 		delete params.sendflareTokens;
+		const saveSmtpDog = params.smtpDogTokens === undefined ? null
+			: await smtpDogService.prepareTokens(c, params.smtpDogTokens, settingData.domainList);
+		delete params.smtpDogTokens;
 		delete params.translation;
 		delete params.regKeyHintEn;
 		let resendTokens = { ...settingData.resendTokens, ...params.resendTokens };
@@ -361,7 +371,7 @@ const settingService = {
 			if (!queenTokens[domain]) delete queenTokens[domain];
 		});
 
-		// 每个域名选用的发件服务：resend / queensmtp，空值表示自动（优先 Resend）
+		// 每个域名独立选择发件服务，空值表示自动。
 		let sendProviders = { ...settingData.sendProviders, ...params.sendProviders };
 		Object.keys(sendProviders).forEach(domain => {
 			if (!SEND_PROVIDERS.includes(sendProviders[domain])) delete sendProviders[domain];
@@ -400,6 +410,7 @@ const settingService = {
 		if (hasTgMsgCode) await c.env.kv.put(KvConst.TELEGRAM_VERIFICATION_CODE, tgMsgCode ? '1' : '0');
 		if (hasLoginPatch) await c.env.kv.put(KvConst.LOGIN_VERIFICATION, JSON.stringify(loginPolicy));
 		if (sendflareInput !== undefined) await sendflareService.saveTokens(c, sendflareInput);
+		if (saveSmtpDog) await saveSmtpDog();
 		await this.refresh(c);
 	},
 

@@ -1,9 +1,21 @@
 import { S3Client, PutObjectCommand, DeleteObjectsCommand, DeleteObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { DOMParser, Node } from 'linkedom';
 import settingService from './setting-service';
 import domainUtils from '../utils/domain-uitls';
 import { settingConst } from '../const/entity-const';
 import BizError from '../error/biz-error';
 import {normalizeStoragePrefix,validateS3Config,storageKey} from './storage-config-service';
+
+class WorkerDOMParser extends DOMParser {
+	parseFromString(source, type) {
+		const document = super.parseFromString(source, type);
+		// LinkeDOM splits escaped characters such as &amp; into adjacent text nodes.
+		// The SDK reads a key as a string only when it has a single text node.
+		if (type === 'application/xml') document.normalize();
+		return document;
+	}
+}
+
 const s3Service = {
 
 	async putObj(c, key, content, metadata) {
@@ -99,11 +111,15 @@ const s3Service = {
 				}
 			})
 		);
-		if(result.Errors?.length)throw new BizError('部分 S3 文件删除失败，请检查删除权限后重试',502);
+		if (result.Errors?.length) throw BizError.translated('s3PartialDeleteFailed', 502);
 	},
 
 
 	async client(c, draft) {
+		// Wrangler bundles the SDK's browser XML reader for both S3 results and errors.
+		// Supply only the missing DOM interfaces, without replacing native ones.
+		globalThis.DOMParser ??= WorkerDOMParser;
+		globalThis.Node ??= Node;
 		const { region, endpoint, s3AccessKey, s3SecretKey, forcePathStyle } = draft || await settingService.query(c);
 		return new S3Client({
 			region: region || 'auto',

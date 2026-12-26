@@ -30,7 +30,7 @@
                    placement="bottom-end" :popper-options="rightEdgePopper" max-height="calc(100dvh - 80px)">
         <button type="button" class="avatar-btn" :aria-label="$t('accountMenu')" @click="userInfoHide">
           <div class="avatar-circle">
-            <UserAvatar :seed="avatarSeed" :size="32" />
+            <UserAvatar :avatar="avatar" :size="32" />
           </div>
           <Icon class="chevron" icon="mingcute:down-small-fill" width="16" height="16" />
         </button>
@@ -38,14 +38,12 @@
           <el-dropdown-menu class="user-dropdown-menu">
             <div class="user-panel">
             <div class="panel-avatar">
-              <UserAvatar :seed="avatarSeed" :size="48" />
-              <button type="button" class="avatar-shuffle" :aria-label="$t('avatarShuffle')" :title="$t('avatarShuffleHint')" @click.stop="shuffleAvatar"><Icon icon="mingcute:refresh-2-line" width="13" height="13" /></button>
+              <UserAvatar :avatar="avatar" :size="48" />
             </div>
             <div class="panel-name">{{ userStore.user.name }}</div>
             <el-tooltip v-if="userStore.user.displayId" :content="$t('displayId')" placement="top" popper-class="account-field-tooltip" :show-after="200" :enterable="false" :trigger-keys="[]">
               <div class="panel-id" @click="copyEmail(userStore.user.displayId)">
                 {{ userStore.user.displayId }}
-                <Icon icon="mingcute:copy-2-line" width="11" height="11" class="panel-id-copy" />
               </div>
             </el-tooltip>
             <el-tooltip :content="$t('loginEmail')" placement="top" popper-class="account-field-tooltip" :show-after="200" :enterable="false" :trigger-keys="[]">
@@ -115,7 +113,7 @@ const route = useRoute();
 const settingStore = useSettingStore();
 const serverStore = useServerStore();
 const userStore = useUserStore();
-const { seed: avatarSeed, shuffle: shuffleAvatar } = useAvatarPreference();
+const { avatar } = useAvatarPreference();
 const uiStore = useUiStore();
 const logoutLoading = ref(false)
 const userInfoShow = ref(false)
@@ -421,7 +419,6 @@ function clickLogout() {
 }
 
 .panel-avatar {
-  position: relative;
   width: 48px;
   height: 48px;
   border-radius: var(--xi-radius-lg);
@@ -430,9 +427,6 @@ function clickLogout() {
   justify-content: center;
   margin-bottom: 6px;
 }
-.avatar-shuffle { position:absolute; right:-6px; bottom:-4px; display:flex; align-items:center; justify-content:center; width:22px; height:22px; padding:0; border:1px solid var(--el-border-color-light); border-radius:50%; background:var(--el-bg-color-overlay); color:var(--el-text-color-secondary); cursor:pointer; }
-.avatar-shuffle:hover { color:var(--el-color-primary); border-color:var(--el-color-primary); }
-.avatar-shuffle:focus-visible { outline:2px solid var(--el-color-primary); outline-offset:2px; }
 
 .panel-name {
   font-weight: 600;
@@ -445,8 +439,10 @@ function clickLogout() {
   letter-spacing: -0.01em;
 }
 
+.panel-id,
 .panel-email {
   font-size: 13px;
+  line-height: 1.5;
   color: var(--regular-text-color);
   cursor: pointer;
   max-width: 220px;
@@ -460,26 +456,6 @@ function clickLogout() {
   &:hover {
     color: var(--el-color-primary);
     background: var(--el-color-primary-light-9);
-  }
-}
-
-.panel-id {
-  position: relative;
-  display: flex;
-  align-items: center;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--regular-text-color);
-  margin-top: 4px;
-  margin-bottom: 2px;
-  cursor: pointer;
-  transition: color 0.15s ease;
-
-  .panel-id-copy { position: absolute; inset-inline-start: calc(100% + 5px); opacity: 0; transition: opacity 0.15s ease; }
-
-  &:hover {
-    color: var(--el-color-primary);
-    .panel-id-copy { opacity: 1; }
   }
 }
 

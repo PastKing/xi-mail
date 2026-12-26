@@ -148,6 +148,18 @@ describe.skipIf(!DatabaseSync)('D1 parameter budget', () => {
     expect(d1Diagnostic(err)).toEqual({message:'D1 parameter-limit',frames:['index.js:111:7','cloudflare-internal:d1-api:191:19']});
     expect(d1Diagnostic(new Error('other'))).toBeNull();
   });
+  it.each(['read','write'])('distinguishes a daily D1 %s limit from a busy database',async kind=>{
+    const err = new Error('Failed query: SELECT private_data', {cause:new Error("D1_ERROR: Your account has exceeded D1's free tier daily row "+kind+" limit.")});
+    expect(d1Diagnostic(err).message).toBe('D1 daily-'+kind+'-limit');
+    const log=vi.spyOn(console,'error').mockImplementation(()=>{});
+    vi.spyOn(loginService,'login').mockRejectedValue(err);
+    const response=await worker.fetch(new Request('https://local.test/api/login',{method:'POST',body:'{}',headers:{'Content-Type':'application/json'}}),c.env,{});
+    const data=await response.json();
+    expect(data.code).toBe(503);
+    expect(data.message).toContain(kind==='write'?'写入额度':'读取额度');
+    expect(data.message).toContain('UTC 00:00');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private_data');
+  });
   it.each([1, 50, 51, 98, 99, 100, 500])('marks %i IDs in one statement, skips foreign and already read mail', async size => {
     const prepare = vi.spyOn(c.env.db, 'prepare');
     const selected = ids.slice(0, size);
@@ -267,6 +279,54 @@ describe.skipIf(!DatabaseSync)('Outbound sender identity', () => {
     expect(JSON.parse(request.mock.calls[0][1].body)).toMatchObject({
       cc: ['copy@external.example'], bcc: ['hidden@external.example'],
     });
+  });
+  it('routes a reply through SMTPDog using the owned sender and persists the queued id', async () => {
+    mailbox(1, 10, 'sender@allowed.example');
+    await c.env.kv.put('integration:smtpdog:tokens',JSON.stringify({'allowed.example':'local-key'}));
+    settings.sendProviders={'allowed.example':'smtpdog'};
+    vi.spyOn(emailService,'selectById').mockResolvedValue({messageId:'<local-id>'});
+    const request = vi.fn(async()=>Response.json({status:'queued',message_id:'fixture-message'},{status:202}));
+    vi.stubGlobal('fetch',request);
+    await emailService.send(c,{...params(),sendType:'reply',emailId:123},10);
+    expect(request).toHaveBeenCalledTimes(1);
+    const [url,options]=request.mock.calls[0];
+    expect(url).toBe('https://api.smtpdog.com/v1/mail/send');
+    expect(options).toMatchObject({method:'POST',redirect:'manual',headers:{Authorization:'Bearer local-key'}});
+    expect(JSON.parse(options.body)).toEqual({from:'"Sender" <sender@allowed.example>',to:'recipient@external.example',subject:'test',text:'test',html:'<p>test</p>'});
+    expect(sql.prepare('SELECT resend_email_id FROM email').get().resend_email_id).toBe('smtpdog:fixture-message');
+    expect(deliver).not.toHaveBeenCalled();
+  });
+  it.each([
+    [{cc:['other@external.example']},'smtpDogRecipientLimit'],
+    [{bcc:['hidden@external.example']},'smtpDogRecipientLimit'],
+    [{receiveEmail:['a@external.example','b@external.example']},'smtpDogRecipientLimit'],
+    [{attachments:[{filename:'demo.txt',content:'SGk=',size:2}]},'smtpDogNoAttachment'],
+    [{subject:' '},'smtpDogMessageRequired'],
+    [{name:'x'.repeat(101)},'smtpDogNameLimit'],
+  ])('rejects unsupported SMTPDog options without sending or saving %#',async(extra,key)=>{
+    mailbox(1, 10, 'sender@allowed.example');
+    settings.queenTokens={};
+    await c.env.kv.put('integration:smtpdog:tokens',JSON.stringify({'allowed.example':'local-key'}));
+    const request=vi.fn();
+    vi.stubGlobal('fetch',request);
+    await expect(emailService.send(c,{...params(),...extra},10)).rejects.toMatchObject({code:400,translationKey:key});
+    expect(request).not.toHaveBeenCalled();
+    expect(sql.prepare('SELECT COUNT(*) n FROM email').get().n).toBe(0);
+  });
+  it('sends inline SMTPDog images as individual image links without file parts', async () => {
+    mailbox(1, 10, 'sender@allowed.example');
+    settings.queenTokens = {};
+    await c.env.kv.put('integration:smtpdog:tokens',JSON.stringify({'allowed.example':'fixture-key'}));
+    const image = {key:'attachments/'+'a'.repeat(32),contentId:'pic',content:'AAAA',size:3,filename:'pic.png',mimeType:'image/png'};
+    render.mockResolvedValue({imageDataList:[image],html:'<p><img src="cid:pic"></p>'});
+    vi.spyOn(attService,'saveArticleAtt').mockResolvedValue(undefined);
+    const request = vi.fn(async()=>Response.json({status:'queued',message_id:'inline-id'},{status:202}));
+    vi.stubGlobal('fetch',request);
+    await emailService.send(c,params(),10);
+    const body=JSON.parse(request.mock.calls[0][1].body);
+    expect(body.html).toContain('https://local.example/api/attachment/sent/');
+    expect(body.html).not.toMatch(/cid:|attachments\/|access=/);
+    expect(body).not.toHaveProperty('attachments');
   });
   it('sends through the Cloudflare binding only for the selected domain and persists its message ID', async () => {
     mailbox(1, 10, 'sender@allowed.example'); settings.queenTokens = {};
@@ -728,6 +788,10 @@ describe.skipIf(!DatabaseSync)('Atomic login throttling and credential responses
     expect(attempts.filter(result => result.status === 'fulfilled')).toHaveLength(8);
     expect(attempts.filter(result => result.status === 'rejected')).toHaveLength(12);
     const key = await rateLimit.key('test', 'same-subject');
+    expect(sql.prepare('SELECT attempts FROM security_rate_limit WHERE bucket=?').get(key).attempts).toBe(8);
+    const before=sql.prepare('SELECT total_changes() AS n').get().n;
+    await expect(rateLimit.consume(c,'test','same-subject',8,60)).rejects.toMatchObject({code:429,retryAfter:expect.any(Number)});
+    expect(sql.prepare('SELECT total_changes() AS n').get().n).toBe(before);
     sql.prepare('UPDATE security_rate_limit SET expires_at=0 WHERE bucket=?').run(key);
     await expect(rateLimit.consume(c, 'test', 'same-subject', 8, 60)).resolves.toBeUndefined();
   });
@@ -783,7 +847,59 @@ describe.skipIf(!DatabaseSync)('Atomic login throttling and credential responses
     const second = await request();
     expect(await second.json()).toMatchObject({ code: 200, data: { tag_name: 'v3.6.18' } });
     expect(remote).toHaveBeenCalledTimes(1);
-    expect(values.get('github:xi-mail:latest-release')).toBe(JSON.stringify({ tag_name: 'v3.6.18' }));
+    expect(JSON.parse(values.get('github:xi-mail:latest-release'))).toEqual({ tag_name: 'v3.6.18', checkedAt: expect.any(Number) });
+  });
+
+  it('falls back to the GitHub release API on missing or unrelated redirects', async () => {
+    const remote = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(null, {status:302,headers:{Location:'https://example.org/PastKing/xi-mail/releases/tag/v9.0.0'}}))
+      .mockResolvedValueOnce(Response.json({tag_name:'v3.6.22',draft:false,prerelease:false,body:'private test data'}));
+    const res = await worker.fetch(new Request('https://local.test/api/public/latestRelease'), c.env, {});
+    expect(remote).toHaveBeenLastCalledWith('https://api.github.com/repos/PastKing/xi-mail/releases/latest',
+      expect.objectContaining({redirect:'manual'}));
+    expect((await res.json()).data).toEqual({tag_name:'v3.6.22',checkedAt:expect.any(Number)});
+  });
+
+  it('can still report a verified tag during KV failures', async () => {
+    vi.spyOn(c.env.kv, 'get').mockRejectedValue(new Error('read failure'));
+    vi.spyOn(c.env.kv, 'put').mockRejectedValue(new Error('write failure'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null,{status:302,headers:{Location:'/PastKing/xi-mail/releases/tag/v3.6.22'}}));
+    const res = await worker.fetch(new Request('https://local.test/api/public/latestRelease'), c.env, {});
+    expect(await res.json()).toMatchObject({code:200,data:{tag_name:'v3.6.22'}});
+  });
+
+  it('marks previous checks as stale without extending their lifetime and recovers on success', async () => {
+    const key = 'github:xi-mail:latest-release';
+    const old = {tag_name:'v3.6.21',checkedAt:Date.now()-31*60000};
+    values.set(key,JSON.stringify(old));
+    const remote = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce(new Response(null,{status:403}))
+      .mockResolvedValueOnce(new Response(null,{status:302,headers:{Location:'/PastKing/xi-mail/releases/tag/v3.6.22'}}));
+    const request = () => worker.fetch(new Request('https://local.test/api/public/latestRelease'), c.env, {});
+    expect((await (await request()).json()).data).toEqual({...old,stale:true});
+    expect(values.get(key)).toBe(JSON.stringify(old));
+    expect((await (await request()).json()).data).toEqual({tag_name:'v3.6.22',checkedAt:expect.any(Number)});
+    expect(remote).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    {tag_name:'v4.0.0',draft:true,prerelease:false},
+    {tag_name:'v4.0.0',draft:false,prerelease:true},
+    {tag_name:'next',draft:false,prerelease:false},
+  ])('rejects non-release API results and expired data: %j', async result => {
+    values.set('github:xi-mail:latest-release',JSON.stringify({tag_name:'v3.6.19',checkedAt:Date.now()-8*86400000}));
+    vi.spyOn(globalThis,'fetch').mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce(Response.json(result));
+    const res=await worker.fetch(new Request('https://local.test/api/public/latestRelease'),c.env,{});
+    expect(res.status).toBe(503);
+    expect(res.headers.get('Cache-Control')).toContain('no-store');
+  });
+
+  it('supports the old short-lived cache and only exposes the tag', async () => {
+    values.set('github:xi-mail:latest-release',JSON.stringify({tag_name:'v3.6.22',extra:'unused'}));
+    const remote=vi.spyOn(globalThis,'fetch').mockRejectedValue(new Error('unexpected network request'));
+    const res=await worker.fetch(new Request('https://local.test/api/public/latestRelease'),c.env,{});
+    expect((await res.json()).data).toEqual({tag_name:'v3.6.22'});
+    expect(remote).not.toHaveBeenCalled();
   });
 });
 

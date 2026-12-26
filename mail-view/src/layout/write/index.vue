@@ -133,7 +133,7 @@ import dayjs from "dayjs";
 import {useI18n} from "vue-i18n";
 import router from "@/router/index.js";
 import {ElMessageBox} from "element-plus";
-import {accountList as fetchAccountList} from "@/request/account.js";
+import {accountOptionsList} from "@/request/account.js";
 import {useServerStore} from "@/store/server.js";
 
 defineExpose({
@@ -272,7 +272,7 @@ async function loadAccounts() {
       accountOptions.value = [{ accountId: form.accountId, email: form.sendEmail, name: form.name }]
     }
     // 一次性拉取足够多的账户（API直接返回数组）
-    const list = await fetchAccountList(0, 200, null)
+    const list = await accountOptionsList()
     if (Array.isArray(list) && list.length > 0) {
       accountOptions.value = list
       // 如果当前 accountId 不在列表中，追加进去
