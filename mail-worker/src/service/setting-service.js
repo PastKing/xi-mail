@@ -12,6 +12,8 @@ import verifyRecordService from './verify-record-service';
 import { AI_CODE_MODELS, DEFAULT_AI_MODEL, resolveAiModel } from '../const/ai-models';
 import subWorkerService from './sub-worker-service';
 import { normalizeLoginTemplate } from '../const/login-templates';
+import {isObjectKey} from '../utils/object-key-policy';
+import {safeObjectMetadata} from '../utils/object-policy';
 import { normalizeColorTheme } from '../const/color-themes';
 import oauthConfigService from './oauth-config-service';
 import { OAUTH_PROVIDERS } from '../const/oauth-providers';
@@ -24,6 +26,20 @@ import {readLoadingStyle, saveLoadingStyle} from './loading-style';
 import attachmentPolicyService from './attachment-policy-service';
 import {readCleanupPolicy,saveCleanupPolicy} from './cleanup-policy';
 import {ensureStorageColumns,normalizeStoragePrefix,normalizeR2Domain,validateS3Config,objectProxyBase} from './storage-config-service';
+
+export function isLoginBackgroundKey(key) {
+	return typeof key === 'string' && key.startsWith(constant.BACKGROUND_PREFIX) && isObjectKey(key);
+}
+
+function isBackgroundUrl(value) {
+	if (typeof value !== 'string' || !/^https?:\/\//i.test(value)) return false;
+	try {
+		const url = new URL(value);
+		return !!url.hostname && !url.username && !url.password;
+	} catch {
+		return false;
+	}
+}
 
 const SEND_PROVIDERS = ['resend', 'queensmtp', 'sendflare', 'smtpdog', 'cloudflare'];
 
@@ -415,47 +431,45 @@ const settingService = {
 	},
 
 	async deleteBackground(c) {
-
-		const { background } = await this.query(c);
-		if (!background) return
-
-		if (background.startsWith('http')) {
-			await orm(c).update(setting).set({ background: '' }).run();
-			await this.refresh(c)
-			return;
-		}
-
-		if (background) {
-			await r2Service.delete(c,background)
-			await orm(c).update(setting).set({ background: '' }).run();
-			await this.refresh(c)
-		}
+		const {background} = await this.query(c);
+		if (!background) return;
+		await orm(c).update(setting).set({background: ''}).run();
+		await this.refresh(c);
+		if (isLoginBackgroundKey(background)) await r2Service.delete(c, background);
 	},
 
 	async setBackground(c, params) {
+		let background = params?.background;
+		const maxBytes = 10 * 1024 * 1024;
+		if (typeof background !== 'string') throw new BizError('Invalid background image', 400);
+		if (background && !isBackgroundUrl(background)) {
+			const match = background.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/);
+			if (!match || match[2].length % 4 !== 0) throw new BizError('Only JPEG, PNG, WebP and GIF images are supported', 400);
+			const bytes = match[2].length * 3 / 4 - (match[2].match(/=*$/)?.[0].length || 0);
+			if (bytes > maxBytes) throw new BizError('Background image must not exceed 10 MB', 400);
+		}
 
-		let { background } = params
-
-		await this.deleteBackground(c);
-
-		if (background && !background.startsWith('http')) {
-
-			const file = fileUtils.base64ToFile(background)
-
+		const {background: previousBackground} = await this.query(c);
+		if (background && !isBackgroundUrl(background)) {
+			const file = fileUtils.base64ToFile(background);
 			const arrayBuffer = await file.arrayBuffer();
+			if (safeObjectMetadata(arrayBuffer, 'background', {contentType: file.type}).contentType !== file.type) {
+				throw new BizError('Invalid background image content', 400);
+			}
 			background = constant.BACKGROUND_PREFIX + await fileUtils.getBuffHash(arrayBuffer, c.env.jwt_secret) + fileUtils.getExtFileName(file.name);
-
-
 			await r2Service.putObj(c, background, arrayBuffer, {
 				contentType: file.type,
 				cacheControl: `public, max-age=31536000, immutable`,
 				contentDisposition: `inline; filename="${file.name}"`
 			});
-
 		}
 
-		await orm(c).update(setting).set({ background }).run();
+		// Persist the new reference before removing the old object. Failed uploads leave the old background intact.
+		await orm(c).update(setting).set({background}).run();
 		await this.refresh(c);
+		if (isLoginBackgroundKey(previousBackground) && previousBackground !== background) {
+			await r2Service.delete(c, previousBackground);
+		}
 		return background;
 	},
 
@@ -500,6 +514,7 @@ const settingService = {
 			regKeyLink: settingRow.regKeyLink || '',
 			colorTheme: normalizeColorTheme(settingRow.colorTheme),
 			loginTemplate: normalizeLoginTemplate(settingRow.loginTemplate),
+			background: normalizeLoginTemplate(settingRow.loginTemplate) === 'custom' && (isLoginBackgroundKey(settingRow.background) || isBackgroundUrl(settingRow.background)) ? settingRow.background : '',
 		};
 	},
 

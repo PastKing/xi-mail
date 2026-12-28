@@ -20,6 +20,7 @@ const publicExact = [
 	'/login/two-factor',
 	'/register',
 	'/setting/websiteConfig',
+	'/setting/loginBackground',
 	'/public/latestRelease',
 	'/webhooks',
 	'/public/genToken',

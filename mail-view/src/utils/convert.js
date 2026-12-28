@@ -1,4 +1,14 @@
 import {useSettingStore} from "@/store/setting.js";
+import {useServerStore} from "@/store/server.js";
+
+// Login backgrounds are public, but arbitrary mail attachments must remain private.
+export function loginBackgroundUrl(background) {
+    if (typeof background !== 'string' || !background) return '';
+    if (/^https?:\/\//i.test(background)) return background;
+    if (!/^static\/background\/[^/]+$/.test(background)) return '';
+    const base = useServerStore().getActiveBaseURL().replace(/\/$/, '');
+    return `${base}/setting/loginBackground?v=${encodeURIComponent(background)}`;
+}
 export function formatPrivateImages(content, urls = {}) {
     if (!Object.keys(urls).length) return content || '';
     const doc = new DOMParser().parseFromString(content || '', 'text/html');
