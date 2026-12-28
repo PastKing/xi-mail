@@ -118,9 +118,35 @@
               <div v-if="tpl.id === 'minimal'" class="tpl-preview tpl-minimal"><div class="tpl-card-inner tpl-minimal-card"></div></div>
               <div v-else-if="tpl.id === 'verse'" class="tpl-preview tpl-verse"><i></i></div>
               <div v-else-if="tpl.id === 'crew'" class="tpl-preview tpl-crew"><i></i><b></b><span></span></div>
+              <div v-else-if="tpl.id === 'custom'" class="tpl-preview tpl-custom" :style="customBackgroundUrl ? { backgroundImage: `url(${JSON.stringify(customBackgroundUrl)})` } : {}">
+                <Icon v-if="!customBackgroundUrl" icon="mingcute:pic-line" width="22" height="22" />
+                <div class="tpl-custom-card"></div>
+              </div>
               <div v-else class="tpl-preview" :class="'tpl-' + tpl.id"><i></i></div>
               <span class="tpl-label">{{ tpl.label }}</span>
             </button>
+          </div>
+          <div v-if="setting.loginTemplate === 'custom'" class="custom-background-editor">
+            <input
+              ref="backgroundInput"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              hidden
+              @change="uploadBackground"
+            />
+            <div class="custom-background-copy">
+              <strong>{{ $t('customBackgroundTitle') }}</strong>
+              <span>{{ $t('customBackgroundHint') }}</span>
+            </div>
+            <div class="custom-background-actions">
+              <el-button type="primary" :loading="backgroundLoading" :disabled="isSaving('loginTemplate')" @click="backgroundInput?.click()">
+                <Icon icon="mingcute:upload-2-line" width="15" height="15" />
+                {{ customBackgroundUrl ? $t('replaceImage') : $t('uploadImage') }}
+              </el-button>
+              <el-button v-if="customBackgroundUrl" :disabled="backgroundLoading || isSaving('loginTemplate')" @click="removeBackground">
+                {{ $t('removeImage') }}
+              </el-button>
+            </div>
           </div>
         </div>
       </div>
@@ -134,6 +160,10 @@ import {Icon} from "@iconify/vue";
 import {useI18n} from "vue-i18n";
 import {LOGIN_TEMPLATES, normalizeLoginTemplate} from '@/config/login-templates.js';
 import {useSysSetting} from "../use-sys-setting.js";
+import {deleteBackground, setBackground} from "@/request/setting.js";
+import {compressImage, fileToBase64} from "@/utils/file-utils.js";
+import {loginBackgroundUrl} from "@/utils/convert.js";
+import {ElMessage} from "element-plus";
 import {applyColorTheme as setColorTheme} from '@/utils/color-theme.js';
 import Loading from '@/components/loading/index.vue';
 import {applyLoadingStyle, loadingStyles} from '@/config/loading-styles.js';
@@ -143,7 +173,10 @@ defineOptions({
 })
 
 const {t} = useI18n()
-const {setting, editSetting, isSaving} = useSysSetting()
+const {setting, editSetting, isSaving, applyExternalSettings} = useSysSetting()
+const backgroundInput = ref(null)
+const backgroundLoading = ref(false)
+const customBackgroundUrl = computed(() => setting.value.loginTemplate === 'custom' ? loginBackgroundUrl(setting.value.background) : '')
 async function chooseLoader(style) {
   if (style === (setting.value.loadingStyle || 'orbit')) return
   setting.value.loadingStyle = style
@@ -196,6 +229,49 @@ function applyLoginTemplate(id) {
   setting.value.loginTemplate = id
   editSetting({loginTemplate: id})
 }
+async function uploadBackground(event) {
+  const input = event.target
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+  if (!allowedTypes.includes(file.type)) {
+    ElMessage({message: t('backgroundTypeError'), type: 'warning', plain: true})
+    return
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    ElMessage({message: t('backgroundSizeError'), type: 'warning', plain: true})
+    return
+  }
+
+  backgroundLoading.value = true
+  try {
+    const compressed = file.type === 'image/gif'
+      ? file
+      : await compressImage(file, {convertSize: 1024 * 1024, quality: 0.82})
+    const key = await setBackground(await fileToBase64(compressed, true))
+    applyExternalSettings({background: key})
+    ElMessage({message: t('backgroundUploadSuccess'), type: 'success', plain: true})
+  } catch {
+    ElMessage({message: t('saveFail'), type: 'error', plain: true})
+  } finally {
+    backgroundLoading.value = false
+  }
+}
+
+async function removeBackground() {
+  backgroundLoading.value = true
+  try {
+    await deleteBackground()
+    applyExternalSettings({background: ''})
+    ElMessage({message: t('backgroundRemoveSuccess'), type: 'success', plain: true})
+  } catch {
+    ElMessage({message: t('saveFail'), type: 'error', plain: true})
+  } finally {
+    backgroundLoading.value = false
+  }
+}
 </script>
 
 <style scoped lang="scss">
@@ -237,7 +313,7 @@ function applyLoginTemplate(id) {
     color: var(--el-text-color-primary);
   }
 
-  > div:last-child {
+  > div:nth-child(2) {
     justify-content: flex-start;
     justify-self: start;
     width: fit-content;
@@ -675,5 +751,84 @@ function applyLoginTemplate(id) {
   .theme-swatches { gap: 9px; }
   .template-previews, .layout-options { gap: 10px; }
   .tpl-card, .layout-opt { gap: 6px; }
+}
+.tpl-custom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #8aa6a2, #293b3a);
+  background-position: center;
+  background-size: cover;
+  color: rgba(255, 255, 255, .85);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 14, 15, .2);
+  }
+
+  .tpl-custom-card {
+    position: absolute;
+    z-index: 1;
+    right: 9px;
+    top: 13px;
+    width: 34px;
+    height: 38px;
+    border: 1px solid rgba(255, 255, 255, .7);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, .72);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .2);
+  }
+}
+
+.custom-background-editor {
+  grid-column: 2;
+  justify-self: start;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 680px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: 10px;
+  background: var(--el-fill-color-extra-light);
+}
+
+.custom-background-copy {
+  display: flex;
+  flex: 1 1 240px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+
+  strong { font-size: 13px; color: var(--el-text-color-primary); }
+  span { font-size: 12px; line-height: 1.5; color: var(--el-text-color-secondary); }
+}
+
+.custom-background-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+  flex-shrink: 0;
+
+  :deep(.el-button + .el-button) { margin-left: 0; }
+
+  :deep(.el-button span) { gap: 5px; }
+}
+
+@media (max-width: 600px) {
+  .custom-background-editor { align-items: stretch; flex-direction: column; }
+  .custom-background-copy { flex: 1 1 auto; }
+  .custom-background-actions { width: 100%; }
+  .custom-background-actions :deep(.el-button) { flex: 1; }
+}
+@media (max-width: 540px) {
+  .custom-background-editor { grid-column: 1; }
 }
 </style>

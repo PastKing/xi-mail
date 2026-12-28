@@ -1,5 +1,6 @@
 <template>
   <div :class="['login-page', 'template-' + loginTemplate]" v-loading="oauthLoading" :element-loading-text="$t('loadingIndicator')">
+    <div v-if="loginTemplate === 'custom' && customBackgroundUrl" class="custom-background" :style="{ backgroundImage: `url(${JSON.stringify(customBackgroundUrl)})` }" aria-hidden="true"></div>
     <TwoFactorChallenge :challenge="twoFactorChallenge" @verified="finishTwoFactor" @cancel="twoFactorChallenge = ''" />
     <!-- Each scene has its own composition; authentication stays shared. -->
     <header v-if="loginTemplate === 'minimal'" class="minimal-masthead">
@@ -265,6 +266,7 @@ import {OAUTH_PROVIDERS} from '@/config/oauth-providers.js';
 import {useServerStore} from "@/store/server.js";
 import {websiteConfig,clientConfig} from "@/request/setting.js";
 import {normalizeLoginTemplate} from '@/config/login-templates.js';
+import {loginBackgroundUrl} from '@/utils/convert.js';
 
 const { t, locale } = useI18n();
 const editionDate = computed(() => new Date().toLocaleDateString(locale.value, {
@@ -276,6 +278,7 @@ const uiStore = useUiStore();
 const settingStore = useSettingStore();
 const serverStore = useServerStore();
 const loginTemplate = computed(() => normalizeLoginTemplate(settingStore.settings?.loginTemplate));
+const customBackgroundUrl = computed(() => loginBackgroundUrl(settingStore.settings?.background));
 const currentRegKeyHint = computed(() => {
   const s = settingStore.settings;
   if (!s) return '';
@@ -1159,6 +1162,7 @@ function submitRegister() {
 @import './templates/fatfish';
 @import './templates/compact';
 @import './templates/scene';
+@import './templates/custom';
 
 /* Keep the registration layout compact even when a template customizes
    the generic .fields container. These rules intentionally follow imports. */

@@ -2,9 +2,7 @@ import {ATTACHMENT_LIMIT_KEYS} from '@/config/settings-search.js'
 import {createRouter, createWebHistory} from 'vue-router'
 import NProgress from 'nprogress';
 import {useUiStore} from "@/store/ui.js";
-import {useSettingStore} from "@/store/setting.js";
 import {useServerStore} from "@/store/server.js";
-import {cvtR2Url} from "@/utils/convert.js";
 import {OAUTH_PROVIDERS} from '@/config/oauth-providers.js';
 
 const routes = [
@@ -140,11 +138,6 @@ router.beforeEach((to, from, next) => {
         return next({name: 'login'})
     }
 
-    if (!token && to.name === 'login') {
-        loadBackground(next)
-        return
-    }
-
     if (token && to.name === 'login') {
         return next(from.path)
     }
@@ -152,37 +145,6 @@ router.beforeEach((to, from, next) => {
     next()
 
 })
-
-function loadBackground(next) {
-
-    const settingStore = useSettingStore();
-
-    if (settingStore.settings.background) {
-
-        const src = cvtR2Url(settingStore.settings.background);
-
-        const img = new Image();
-        img.src = src;
-
-        img.onload = () => {
-            next()
-        };
-
-        img.onerror = () => {
-            console.warn("背景图片加载失败:", img.src);
-            next()
-        };
-
-        setTimeout(() => {
-            console.warn("背景加载超时，已放行");
-            next()
-        }, 3000)
-
-    } else {
-        next()
-    }
-
-}
 
 router.afterEach((to) => {
 

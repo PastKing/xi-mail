@@ -10,8 +10,14 @@ describe('retired login templates', () => {
     expect(normalizeLoginTemplate(old)).toBe(expected);
   });
 
-  it.each(['minimal', 'editorial', 'window', 'grid', 'envelope', 'passport', 'verse', 'crew', 'fatfish'])('preserves an existing %s selection', value => {
+  it.each(['minimal', 'editorial', 'window', 'grid', 'envelope', 'passport', 'verse', 'crew', 'fatfish', 'custom'])('preserves an existing %s selection', value => {
     expect(normalizeLoginTemplate(value)).toBe(value);
+  });
+
+  it('exposes only an active, valid login background', () => {
+    expect(settingService.loginConfig({loginTemplate:'custom', background:'static/background/abc.png'}).background).toBe('static/background/abc.png');
+    expect(settingService.loginConfig({loginTemplate:'custom', background:'attachments/private.png'}).background).toBe('');
+    expect(settingService.loginConfig({loginTemplate:'minimal', background:'static/background/abc.png'}).background).toBe('');
   });
 
   it.each([undefined, null, '', 'unknown', '__proto__', 'constructor', {}, 5])('handles invalid saved values safely: %s', value => {

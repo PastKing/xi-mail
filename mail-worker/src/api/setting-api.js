@@ -1,6 +1,8 @@
 import app from '../hono/hono';
 import result from '../model/result';
-import settingService from '../service/setting-service';
+import settingService, {isLoginBackgroundKey} from '../service/setting-service';
+import r2Service from '../service/r2-service';
+import {normalizeLoginTemplate} from '../const/login-templates';
 import {blockSenderDomains} from '../service/sender-domain-block-service';
 import s3Service from '../service/s3-service';
 import rateLimit from '../service/security-rate-limit-service';
@@ -42,6 +44,20 @@ app.get('/setting/websiteConfig', async (c) => {
 	const setting = await settingService.websiteConfig(c);
 	return c.json(result.ok(setting));
 })
+
+// Public login image only: never accept a caller-supplied object key.
+app.get('/setting/loginBackground', async c => {
+    const {background, loginTemplate} = await settingService.query(c);
+    if (normalizeLoginTemplate(loginTemplate) !== 'custom' || !isLoginBackgroundKey(background)) {
+        return new Response('Not Found', {status: 404, headers: {'Cache-Control': 'no-store'}});
+    }
+    const response = await r2Service.toObjResp(c, background);
+    response.headers.set('Cache-Control', 'no-store');
+    if (response.status !== 200 || !/^image\/(?:jpeg|png|webp|gif)$/.test(response.headers.get('Content-Type') || '')) {
+        return new Response('Not Found', {status: 404, headers: {'Cache-Control': 'no-store'}});
+    }
+    return response;
+});
 
 app.get('/setting/clientConfig', async (c) => {
 	c.header('Cache-Control', 'no-store');
